@@ -31,6 +31,7 @@ export const QueryTypes = [
   'Workflow_Job_Steps',
   'Deployments',
   'Webhook_Deliveries',
+  'Security_Advisories',
 ] as const;
 
 export const DefaultQueryType: QueryType = 'Issues';
