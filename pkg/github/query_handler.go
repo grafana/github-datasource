@@ -67,6 +67,7 @@ func GetQueryHandlers(s *QueryHandler) *datasource.QueryTypeMux {
 	register(models.QueryTypeCodeScanning, s.HandleCodeScanning)
 	register(models.QueryTypeDeployments, s.HandleDeployments)
 	register(models.QueryTypeOrganizations, s.HandleOrganizations)
+	register(models.QueryTypeTeamMembers, s.HandleTeamMembers)
 	register(models.QueryTypeCommitFiles, s.HandleCommitFiles)
 	register(models.QueryTypePullRequestFiles, s.HandlePullRequestFiles)
 	register(models.QueryTypeCheckRuns, s.HandleCheckRuns)

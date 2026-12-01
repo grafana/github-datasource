@@ -292,6 +292,16 @@ func (c *CachedDatasource) HandleOrganizationsQuery(ctx context.Context, q *mode
 	return c.saveCache(req, f, err)
 }
 
+// HandleTeamMembersQuery is the cache wrapper for team-member queries.
+func (c *CachedDatasource) HandleTeamMembersQuery(ctx context.Context, q *models.TeamMembersQuery, req backend.DataQuery) (dfutil.Framer, error) {
+	if value, err := c.getCache(req); err == nil {
+		return value, err
+	}
+
+	f, err := c.datasource.HandleTeamMembersQuery(ctx, q, req)
+	return c.saveCache(req, f, err)
+}
+
 // HandleCommitFilesQuery is the cache wrapper for the commit files query handler
 func (c *CachedDatasource) HandleCommitFilesQuery(ctx context.Context, q *models.CommitFilesQuery, req backend.DataQuery) (dfutil.Framer, error) {
 	if value, err := c.getCache(req); err == nil {

@@ -28,6 +28,7 @@ import { QueryEditorCheckRuns } from './QueryEditorCheckRuns';
 import { QueryEditorDeployments } from './QueryEditorDeployments';
 import { QueryEditorBranches } from './QueryEditorBranches';
 import { QueryEditorWebhookDeliveries } from './QueryEditorWebhookDeliveries';
+import { QueryEditorTeamMembers } from './QueryEditorTeamMembers';
 
 import { DefaultQueryType, QueryTypes } from '../constants';
 
@@ -44,6 +45,11 @@ const queryEditors: Record<QueryType, { component: (props: Props, onChange: (val
   ['Repositories']: { component: () => <></> },
   ['GraphQL']: { component: () => <></> },
   ['Organizations']: { component: () => <></> },
+  ['Team_Members']: {
+    component: (props: Props, onChange: (val: any) => void) => (
+      <QueryEditorTeamMembers {...(props.query.options || {})} onChange={onChange} />
+    ),
+  },
   ['ProjectItems']: { component: () => <></> },
   ['Tags']: { component: () => <></> },
   ['Branches']: {
@@ -205,7 +211,7 @@ const QueryEditor = (props: Props) => {
               />
             </div>
           </EditorField>
-          {hasRepo(props.query.queryType) && (
+          {hasOwner(props.query.queryType) && (
             <QueryEditorOwner
               owner={props.query.owner}
               onChange={(repo) => {
@@ -238,7 +244,12 @@ const QueryEditor = (props: Props) => {
   );
 };
 
-const nonRepoTypes = ['Projects', 'ProjectItems'];
+const nonRepoTypes = ['Projects', 'ProjectItems', 'Team_Members'];
+const nonOwnerTypes = ['Projects', 'ProjectItems'];
+
+function hasOwner(qt?: string) {
+  return !nonOwnerTypes.includes(qt as QueryType);
+}
 
 function hasRepo(qt?: string) {
   return !nonRepoTypes.includes(qt as QueryType);
