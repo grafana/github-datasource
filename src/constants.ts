@@ -1,4 +1,4 @@
-import { QueryType } from './types/query'
+import { QueryType } from './types/query';
 
 export const QueryTypes = [
   'Check_Runs',
@@ -17,6 +17,7 @@ export const QueryTypes = [
   'Labels',
   'Repositories',
   'Organizations',
+  'Team_Members',
   'GraphQL',
   'Milestones',
   'Packages',
@@ -31,8 +32,7 @@ export const QueryTypes = [
   'Webhook_Deliveries',
 ] as const;
 
-
-export const DefaultQueryType: QueryType = "Issues";
+export const DefaultQueryType: QueryType = 'Issues';
 
 export enum PackageType {
   NPM = 'NPM',
