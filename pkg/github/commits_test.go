@@ -17,6 +17,7 @@ import (
 // Query populates QueryListCommitsInRange with a fixed set of commits; GetCommitFiles
 // returns files keyed by commit SHA. All other methods panic if called unexpectedly.
 type commitsWithFilesMockClient struct {
+	models.Client
 	commits    []Commit
 	filesBySHA map[string][]*googlegithub.CommitFile
 }

@@ -17,6 +17,7 @@ type mockAlertPage struct {
 }
 
 type mockClient struct {
+	models.Client
 	mockAlerts   []*googlegithub.Alert
 	mockResponse *googlegithub.Response
 	// pages, when set, makes successive ListAlertsFor* calls return successive

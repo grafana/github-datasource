@@ -127,6 +127,12 @@ The following scopes are required for classic personal access tokens:
 | `read:project` | Read project data. |
 | `repo` | Full control of private repositories. Required only if you need to query private repositories. |
 
+For fine-grained personal access tokens, grant the following repository permission to use the **Workflow Runs** and **Workflow Job Steps** query types:
+
+| Permission  | Access level |
+| ----------- | ------------ |
+| **Actions** | Read-only    |
+
 ### GitHub App
 
 GitHub App authentication provides better security and fine-grained access to resources compared to personal access tokens.
@@ -157,6 +163,7 @@ The following repository permissions are required:
 | **Packages** | Read-only |
 | **Repository security advisories** | Read-only |
 | **Projects** | Read-only |
+| **Actions** (for **Workflow Runs** and **Workflow Job Steps**) | Read-only |
 
 ### Code scanning permissions
 
