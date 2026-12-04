@@ -265,6 +265,13 @@ func (d *Datasource) HandleWorkflowRunsQuery(ctx context.Context, query *models.
 	return GetWorkflowRuns(ctx, d.client, opt, req.TimeRange)
 }
 
+// HandleWorkflowJobStepsQuery lists job steps and their durations for a repository.
+func (d *Datasource) HandleWorkflowJobStepsQuery(ctx context.Context, query *models.WorkflowRunsQuery, req backend.DataQuery) (dfutil.Framer, error) {
+	return GetWorkflowJobSteps(ctx, d.client, models.WorkflowRunsOptions{
+		Owner: query.Owner, Repository: query.Repository, Workflow: query.Options.Workflow, Branch: query.Options.Branch,
+	}, req.TimeRange)
+}
+
 // HandleDeploymentsQuery is the query handler for listing GitHub Deployments
 func (d *Datasource) HandleDeploymentsQuery(ctx context.Context, query *models.DeploymentsQuery, req backend.DataQuery) (dfutil.Framer, error) {
 	opt := models.ListDeploymentsOptions{
