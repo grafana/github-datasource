@@ -25,6 +25,8 @@ const (
 	QueryTypeRepositories QueryType = "Repositories"
 	// QueryTypeOrganizations is used when querying for GitHub organizations
 	QueryTypeOrganizations QueryType = "Organizations"
+	// QueryTypeTeamMembers is used when querying organization team members
+	QueryTypeTeamMembers QueryType = "Team_Members"
 	// QueryTypeGraphQL is used when sending an ad-hoc graphql query
 	QueryTypeGraphQL QueryType = "GraphQL"
 	// QueryTypePackages is used when querying for NPM / Docker / etc packages
@@ -180,6 +182,14 @@ type DeploymentsQuery struct {
 
 // OrganizationsQuery is used when querying for GitHub organizations
 type OrganizationsQuery struct {
+}
+
+// TeamMembersQuery is used when querying members of a GitHub organization team.
+type TeamMembersQuery struct {
+	Query
+	Options struct {
+		TeamSlug string `json:"teamSlug"`
+	} `json:"options"`
 }
 
 // CommitFilesQuery is used when querying for files changed in a GitHub commit

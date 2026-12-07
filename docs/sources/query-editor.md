@@ -50,12 +50,34 @@ Select a query type from the **Query Type** drop-down in the query editor:
 - [**Releases**](#releases): List created releases for a repository.
 - [**Repositories**](#repositories): List repositories for a user or organization.
 - [**Stargazers**](#stargazers): Get a list of users who have starred a repository, including the ability to plot a total count over time.
+- [**Team members**](#team-members): List members of a GitHub organization team.
 - [**Tags**](#tags): List created tags for a repository.
 - [**Vulnerabilities**](#vulnerabilities): Query security vulnerabilities detected in a repository.
 - [**Webhook deliveries**](#webhook-deliveries): List deliveries of an organization or repository webhook, including the response status code.
 - [**Workflows**](#workflows): List GitHub Actions workflows defined in a repository.
 - [**Workflow runs**](#workflow-runs): List runs for a specific workflow, including status, conclusion, and timing information.
 - [**Workflow usage**](#workflow-usage): Retrieve usage statistics for a workflow, such as run counts and durations.
+
+### Team members
+
+List the members of a team in a GitHub organization. This query can also be used as a dashboard variable query to keep a roster synchronized with GitHub at dashboard runtime.
+
+#### Query options
+
+| Name      | Description                      | Required |
+| --------- | -------------------------------- | -------- |
+| Owner     | GitHub organization login        | Yes      |
+| Team slug | Team slug (not its display name) | Yes      |
+
+#### Response
+
+| Name  | Description                                         |
+| ----- | --------------------------------------------------- |
+| login | GitHub username; use this as the variable value/key |
+| name  | Member's display name                               |
+| url   | Link to the member's GitHub profile                 |
+
+The configured GitHub token or app must be allowed to view the organization and team membership. For classic personal access tokens, the `read:org` scope is required to read organization membership.
 
 ### Code scanning
 
