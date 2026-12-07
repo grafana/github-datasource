@@ -58,7 +58,8 @@ test('Team Members query renders GitHub errors without crashing the editor', asy
   await panelEditPage.datasource.set(datasourceName);
 
   const queryTypeContainer = panelEditPage.getByGrafanaSelector(components.QueryEditor.QueryType.container.ariaLabel);
-  await queryTypeContainer.getByRole('combobox').click();
+  // Filter the virtualized dropdown so the Team Members option is rendered.
+  await queryTypeContainer.getByRole('combobox').fill('Team Members');
   await page.getByRole('listbox').getByRole('option', { name: 'Team Members', exact: true }).click();
   await panelEditPage.getByGrafanaSelector(components.QueryEditor.Owner.input).fill('grafana');
   await page.getByRole('textbox', { name: 'GitHub team slug' }).fill('data-sources');
