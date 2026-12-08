@@ -77,7 +77,6 @@ test('Team Members query renders GitHub errors without crashing the editor', asy
 
 test('Branches query sends its filter and renders the response', async ({ panelEditPage, page }) => {
   await panelEditPage.mockQueryDataResponse(githubBranchesResponse);
-  await panelEditPage.toggleTableView();
   await panelEditPage.datasource.set(datasourceName);
 
   const queryTypeContainer = panelEditPage.getByGrafanaSelector(components.QueryEditor.QueryType.container.ariaLabel);
@@ -97,5 +96,7 @@ test('Branches query sends its filter and renders the response', async ({ panelE
     repository: 'github-datasource',
     options: { query: 'release/' },
   });
+  // Grafana can pick a visualization when the first query returns and turn off table view.
+  await panelEditPage.toggleTableView();
   await expect(panelTableCell(page, 'release/2.9')).toBeVisible();
 });
