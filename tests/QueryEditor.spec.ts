@@ -1,4 +1,5 @@
 import { test, expect } from '@grafana/plugin-e2e';
+import type { Page } from '@playwright/test';
 import { components } from '../src/components/selectors';
 import { githubBranchesResponse, githubResponse } from './mocks/github-response';
 
@@ -9,6 +10,14 @@ test.beforeAll(async ({ createDataSource }) => {
   const datasource = await createDataSource({ type });
   datasourceName = datasource.name;
 });
+
+function panelTableCell(page: Page, name: string) {
+  // The visualization picker can render a second copy of the table.
+  const panelContent = page.getByTestId('data-testid panel content');
+  return panelContent
+    .getByRole('gridcell', { name, exact: true })
+    .or(panelContent.getByRole('cell', { name, exact: true }));
+}
 
 test('QueryEditor smoke test', async ({ panelEditPage, page }) => {
   await panelEditPage.mockQueryDataResponse(githubResponse);
@@ -21,12 +30,7 @@ test('QueryEditor smoke test', async ({ panelEditPage, page }) => {
   await panelEditPage.getByGrafanaSelector(components.QueryEditor.Repository.input).fill('grafana-github-datasource');
 
   await panelEditPage.refreshPanel();
-  try {
-    // Newer versions of table view uses gridcell instead of cell
-    await expect(page.getByRole('gridcell', { name: 'grafana-github-datasource v1.5.7' })).toBeVisible();
-  } catch (error) {
-    await expect(page.getByRole('cell', { name: 'grafana-github-datasource v1.5.7' })).toBeVisible();
-  }
+  await expect(panelTableCell(page, 'grafana-github-datasource v1.5.7')).toBeVisible();
 });
 
 test('Team Members query renders GitHub errors without crashing the editor', async ({ panelEditPage, page }) => {
@@ -93,7 +97,5 @@ test('Branches query sends its filter and renders the response', async ({ panelE
     repository: 'github-datasource',
     options: { query: 'release/' },
   });
-  await expect(
-    page.getByRole('gridcell', { name: 'release/2.9' }).or(page.getByRole('cell', { name: 'release/2.9' }))
-  ).toBeVisible();
+  await expect(panelTableCell(page, 'release/2.9')).toBeVisible();
 });
