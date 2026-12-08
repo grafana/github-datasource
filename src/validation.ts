@@ -9,6 +9,12 @@ export const isValid = (query: GitHubQuery): boolean => {
     }
   }
   if (
+    query.queryType === 'Team_Members' &&
+    (isEmpty(query.owner?.trim()) || isEmpty(query.options?.teamSlug?.trim()))
+  ) {
+    return false;
+  }
+  if (
     query.queryType === 'Commits' ||
     query.queryType === 'Commit_Files' ||
     query.queryType === 'Check_Runs' ||

@@ -117,6 +117,11 @@ type RepositoriesQuery = BaseQuery<'Repositories', {}>;
 type OrganizationsQuery = BaseQuery<'Organizations', {}>;
 //#endregion
 
+//#region Team_Members Query
+export type TeamMembersOptions = Options & { teamSlug?: string };
+type Team_MembersQuery = BaseQuery<'Team_Members', TeamMembersOptions>;
+//#endregion
+
 //#region GraphQL Query
 type GraphQLQuery = BaseQuery<'GraphQL', {}>;
 //#endregion
@@ -227,6 +232,7 @@ export type GitHubQuery =
   | LabelsQuery
   | RepositoriesQuery
   | OrganizationsQuery
+  | Team_MembersQuery
   | GraphQLQuery
   | MilestonesQuery
   | PackagesQuery

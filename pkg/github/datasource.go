@@ -291,6 +291,15 @@ func (d *Datasource) HandleOrganizationsQuery(ctx context.Context, query *models
 	return Organizations(orgs), nil
 }
 
+// HandleTeamMembersQuery lists members of the requested organization team.
+func (d *Datasource) HandleTeamMembersQuery(ctx context.Context, query *models.TeamMembersQuery, req backend.DataQuery) (dfutil.Framer, error) {
+	members, err := GetAllTeamMembers(ctx, d.client, query.Owner, query.Options.TeamSlug)
+	if err != nil {
+		return nil, err
+	}
+	return TeamMembers(members), nil
+}
+
 // CheckHealth is the health check for GitHub
 func (d *Datasource) CheckHealth(ctx context.Context, req *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
 	_, err := GetAllRepositories(ctx, d.client, models.ListRepositoriesOptions{

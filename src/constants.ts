@@ -17,6 +17,7 @@ export const QueryTypes = [
   'Labels',
   'Repositories',
   'Organizations',
+  'Team_Members',
   'GraphQL',
   'Milestones',
   'Packages',
