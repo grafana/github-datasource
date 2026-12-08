@@ -1,5 +1,13 @@
 # Change Log
 
+## 2.12.0
+
+### Minor Changes
+
+🚀 Add a Team Members query to list members of a GitHub organization team.
+
+### Patch Changes
+
 ## 2.11.1
 
 ### Patch Changes
