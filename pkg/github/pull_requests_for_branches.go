@@ -23,6 +23,7 @@ type branchPullRequest struct {
 	HeadRepository *struct {
 		NameWithOwner string
 	}
+	Title string
 }
 
 // branchPullRequestConnection is the result of one aliased pullRequests(headRefName:) field
@@ -54,6 +55,7 @@ func (p BranchPullRequests) Frames() data.Frames {
 		data.NewField("base_ref", nil, []string{}),
 		data.NewField("head_repository", nil, []*string{}),
 		data.NewField("default_branch", nil, []*string{}),
+		data.NewField("title", nil, []string{}),
 	)
 
 	for _, v := range p {
@@ -73,6 +75,7 @@ func (p BranchPullRequests) Frames() data.Frames {
 			pr.BaseRefName,
 			headRepository,
 			v.DefaultBranch,
+			pr.Title,
 		)
 	}
 
@@ -95,7 +98,7 @@ func optionalTime(t *githubv4.DateTime) *time.Time {
 //	    nameWithOwner
 //	    defaultBranchRef { name }
 //	    b0: pullRequests(headRefName: $h0, first: 5, orderBy: {field: CREATED_AT, direction: DESC}) {
-//	      nodes { number state headRefName baseRefName createdAt mergedAt closedAt headRepository { nameWithOwner } }
+//	      nodes { number state headRefName baseRefName createdAt mergedAt closedAt headRepository { nameWithOwner } title }
 //	    }
 //	    b1: ...
 //	  }

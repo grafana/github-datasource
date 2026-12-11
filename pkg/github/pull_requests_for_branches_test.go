@@ -46,15 +46,15 @@ func newGraphQLServer(t *testing.T, response string, got *graphqlRequest) models
 }
 
 const pullRequestsForBranchesResponse = `{"data":{"repository":{
-  "nameWithOwner":"grafana/sigil",
+  "nameWithOwner":"octo-org/octo-repo",
   "defaultBranchRef":{"name":"main"},
   "b0":{"nodes":[
-    {"number":12,"state":"MERGED","headRefName":"feat/a","baseRefName":"main","createdAt":"2026-10-01T10:00:00Z","mergedAt":"2026-10-02T10:00:00Z","closedAt":"2026-10-02T10:00:00Z","headRepository":{"nameWithOwner":"grafana/sigil"}},
-    {"number":7,"state":"CLOSED","headRefName":"feat/a","baseRefName":"main","createdAt":"2026-09-01T10:00:00Z","mergedAt":null,"closedAt":"2026-09-03T10:00:00Z","headRepository":null}
+    {"number":12,"state":"MERGED","headRefName":"feat/a","baseRefName":"main","createdAt":"2026-10-01T10:00:00Z","mergedAt":"2026-10-02T10:00:00Z","closedAt":"2026-10-02T10:00:00Z","headRepository":{"nameWithOwner":"octo-org/octo-repo"},"title":"feat: add a widget"},
+    {"number":7,"state":"CLOSED","headRefName":"feat/a","baseRefName":"main","createdAt":"2026-09-01T10:00:00Z","mergedAt":null,"closedAt":"2026-09-03T10:00:00Z","headRepository":null,"title":"Widget experiment"}
   ]},
   "b1":{"nodes":[]},
   "b2":{"nodes":[
-    {"number":30,"state":"OPEN","headRefName":"fix/\"quoted\" $x","baseRefName":"release-1.0","createdAt":"2026-10-05T10:00:00Z","mergedAt":null,"closedAt":null,"headRepository":{"nameWithOwner":"someone/sigil"}}
+    {"number":30,"state":"OPEN","headRefName":"fix/\"quoted\" $x","baseRefName":"release-1.0","createdAt":"2026-10-05T10:00:00Z","mergedAt":null,"closedAt":null,"headRepository":{"nameWithOwner":"someone/octo-repo"},"title":"fix: handle quoted branch names"}
   ]}
 }}}`
 
@@ -64,8 +64,8 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 
 	branches := []string{"feat/a", "no-pr", `fix/"quoted" $x`, "feat/a", ""}
 	prs, err := GetPullRequestsForBranches(context.Background(), client, models.ListPullRequestsForBranchesOptions{
-		Owner:      "grafana",
-		Repository: "sigil",
+		Owner:      "octo-org",
+		Repository: "octo-repo",
 		Branches:   branches,
 	})
 	if err != nil {
@@ -86,7 +86,7 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 		if _, ok := got.Variables["h3"]; ok {
 			t.Error("duplicate and empty branches must be dropped before building the query")
 		}
-		for _, want := range []string{"$h0:String!", "b0: pullRequests(headRefName: $h0, first: 5", "repository(owner: $owner, name: $name)", "defaultBranchRef{name}"} {
+		for _, want := range []string{"$h0:String!", "b0: pullRequests(headRefName: $h0, first: 5", "repository(owner: $owner, name: $name)", "defaultBranchRef{name}", "headRepository{nameWithOwner},title}"} {
 			if !strings.Contains(got.Query, want) {
 				t.Errorf("query missing %q: %s", want, got.Query)
 			}
@@ -97,7 +97,7 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 		if len(prs) != 3 {
 			t.Fatalf("got %d pull requests, want 3", len(prs))
 		}
-		if prs[0].Repository != "grafana/sigil" || prs[0].DefaultBranch == nil || *prs[0].DefaultBranch != "main" {
+		if prs[0].Repository != "octo-org/octo-repo" || prs[0].DefaultBranch == nil || *prs[0].DefaultBranch != "main" {
 			t.Errorf("repository/default branch = %q/%v", prs[0].Repository, prs[0].DefaultBranch)
 		}
 		if prs[0].PullRequest.MergedAt == nil || prs[1].PullRequest.MergedAt != nil {
@@ -106,8 +106,11 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 		if prs[1].PullRequest.HeadRepository != nil {
 			t.Error("a deleted head repository must decode as nil")
 		}
-		if prs[2].PullRequest.HeadRepository.NameWithOwner != "someone/sigil" {
+		if prs[2].PullRequest.HeadRepository.NameWithOwner != "someone/octo-repo" {
 			t.Error("fork head repository not decoded")
+		}
+		if prs[0].PullRequest.Title != "feat: add a widget" {
+			t.Errorf("title = %q", prs[0].PullRequest.Title)
 		}
 	})
 
@@ -136,9 +139,9 @@ func TestGetPullRequestsForBranchesLimits(t *testing.T) {
 
 	t.Run("missing input returns nothing", func(t *testing.T) {
 		for _, opts := range []models.ListPullRequestsForBranchesOptions{
-			{Repository: "sigil", Branches: []string{"a"}},
+			{Repository: "octo-repo", Branches: []string{"a"}},
 			{Owner: "grafana", Branches: []string{"a"}},
-			{Owner: "grafana", Repository: "sigil", Branches: []string{""}},
+			{Owner: "octo-org", Repository: "octo-repo", Branches: []string{""}},
 		} {
 			prs, err := GetPullRequestsForBranches(context.Background(), client, opts)
 			if err != nil || len(prs) != 0 {
@@ -153,7 +156,7 @@ func TestGetPullRequestsForBranchesLimits(t *testing.T) {
 			branches[i] = fmt.Sprintf("b%d", i)
 		}
 		_, err := GetPullRequestsForBranches(context.Background(), client, models.ListPullRequestsForBranchesOptions{
-			Owner: "grafana", Repository: "sigil", Branches: branches,
+			Owner: "octo-org", Repository: "octo-repo", Branches: branches,
 		})
 		if err == nil {
 			t.Fatal("expected an error")

@@ -721,6 +721,7 @@ The response includes one row per pull request, with at most the five newest pul
 | base_ref        | Branch the pull request targets                                                                                        |
 | head_repository | Repository the head branch lives in (`owner/name`); differs from `repository` for forks, empty if the fork was deleted |
 | default_branch  | The repository's default branch                                                                                        |
+| title           | Pull request title                                                                                                     |
 
 ### Pull request reviews
 

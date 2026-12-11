@@ -2,16 +2,16 @@
 //  
 //  Frame[0] 
 //  Name: pull_requests_for_branches
-//  Dimensions: 10 Fields by 3 Rows
-//  +------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+-----------------------+----------------------+
-//  | Name: repository | Name: head_ref  | Name: number  | Name: state    | Name: created_at              | Name: merged_at               | Name: closed_at               | Name: base_ref | Name: head_repository | Name: default_branch |
-//  | Labels:          | Labels:         | Labels:       | Labels:        | Labels:                       | Labels:                       | Labels:                       | Labels:        | Labels:               | Labels:              |
-//  | Type: []string   | Type: []string  | Type: []int64 | Type: []string | Type: []time.Time             | Type: []*time.Time            | Type: []*time.Time            | Type: []string | Type: []*string       | Type: []*string      |
-//  +------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+-----------------------+----------------------+
-//  | grafana/sigil    | feat/a          | 12            | MERGED         | 2026-10-01 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | main           | grafana/sigil         | main                 |
-//  | grafana/sigil    | feat/a          | 7             | CLOSED         | 2026-09-01 10:00:00 +0000 UTC | null                          | 2026-09-03 10:00:00 +0000 UTC | main           | null                  | main                 |
-//  | grafana/sigil    | fix/"quoted" $x | 30            | OPEN           | 2026-10-05 10:00:00 +0000 UTC | null                          | null                          | release-1.0    | someone/sigil         | main                 |
-//  +------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+-----------------------+----------------------+
+//  Dimensions: 11 Fields by 3 Rows
+//  +--------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+-----------------------+----------------------+---------------------------------+
+//  | Name: repository   | Name: head_ref  | Name: number  | Name: state    | Name: created_at              | Name: merged_at               | Name: closed_at               | Name: base_ref | Name: head_repository | Name: default_branch | Name: title                     |
+//  | Labels:            | Labels:         | Labels:       | Labels:        | Labels:                       | Labels:                       | Labels:                       | Labels:        | Labels:               | Labels:              | Labels:                         |
+//  | Type: []string     | Type: []string  | Type: []int64 | Type: []string | Type: []time.Time             | Type: []*time.Time            | Type: []*time.Time            | Type: []string | Type: []*string       | Type: []*string      | Type: []string                  |
+//  +--------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+-----------------------+----------------------+---------------------------------+
+//  | octo-org/octo-repo | feat/a          | 12            | MERGED         | 2026-10-01 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | main           | octo-org/octo-repo    | main                 | feat: add a widget              |
+//  | octo-org/octo-repo | feat/a          | 7             | CLOSED         | 2026-09-01 10:00:00 +0000 UTC | null                          | 2026-09-03 10:00:00 +0000 UTC | main           | null                  | main                 | Widget experiment               |
+//  | octo-org/octo-repo | fix/"quoted" $x | 30            | OPEN           | 2026-10-05 10:00:00 +0000 UTC | null                          | null                          | release-1.0    | someone/octo-repo     | main                 | fix: handle quoted branch names |
+//  +--------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+-----------------------+----------------------+---------------------------------+
 //  
 //  
 //  🌟 This was machine generated.  Do not edit. 🌟
@@ -95,15 +95,22 @@
               "frame": "string",
               "nullable": true
             }
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "typeInfo": {
+              "frame": "string"
+            }
           }
         ]
       },
       "data": {
         "values": [
           [
-            "grafana/sigil",
-            "grafana/sigil",
-            "grafana/sigil"
+            "octo-org/octo-repo",
+            "octo-org/octo-repo",
+            "octo-org/octo-repo"
           ],
           [
             "feat/a",
@@ -141,14 +148,19 @@
             "release-1.0"
           ],
           [
-            "grafana/sigil",
+            "octo-org/octo-repo",
             null,
-            "someone/sigil"
+            "someone/octo-repo"
           ],
           [
             "main",
             "main",
             "main"
+          ],
+          [
+            "feat: add a widget",
+            "Widget experiment",
+            "fix: handle quoted branch names"
           ]
         ]
       }
