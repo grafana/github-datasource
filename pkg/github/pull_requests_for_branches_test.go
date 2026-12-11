@@ -100,7 +100,7 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 			"defaultBranchRef{name}",
 			"headRepository{nameWithOwner},title,url,isDraft,",
 			"timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1){nodes{... on ReadyForReviewEvent{createdAt}}}",
-			"reviews(first: 1){nodes{submittedAt}}",
+			"reviews(first: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]){nodes{submittedAt}}",
 			"reviewDecision,additions,deletions,changedFiles}",
 		} {
 			if !strings.Contains(got.Query, want) {

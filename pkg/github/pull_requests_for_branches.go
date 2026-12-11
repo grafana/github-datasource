@@ -34,12 +34,13 @@ type branchPullRequest struct {
 			} `graphql:"... on ReadyForReviewEvent"`
 		}
 	} `graphql:"timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1)"`
-	// Reviews holds the first review, if there is one
+	// Reviews holds the first submitted review, if there is one.
+	// Pending reviews are left out because only their author can see them and they have no submittedAt.
 	Reviews struct {
 		Nodes []struct {
 			SubmittedAt *githubv4.DateTime
 		}
-	} `graphql:"reviews(first: 1)"`
+	} `graphql:"reviews(first: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED])"`
 	ReviewDecision *githubv4.PullRequestReviewDecision
 	Additions      int64
 	Deletions      int64
@@ -159,7 +160,7 @@ func optionalTime(t *githubv4.DateTime) *time.Time {
 //	        number state headRefName baseRefName createdAt mergedAt closedAt headRepository { nameWithOwner }
 //	        title url isDraft reviewDecision additions deletions changedFiles
 //	        timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) { nodes { ... on ReadyForReviewEvent { createdAt } } }
-//	        reviews(first: 1) { nodes { submittedAt } }
+//	        reviews(first: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) { nodes { submittedAt } }
 //	      }
 //	    }
 //	    b1: ...
