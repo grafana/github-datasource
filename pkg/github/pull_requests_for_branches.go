@@ -23,6 +23,44 @@ type branchPullRequest struct {
 	HeadRepository *struct {
 		NameWithOwner string
 	}
+	Title   string
+	URL     string
+	IsDraft bool
+	// TimelineItems holds the latest time the pull request left draft, if it ever did
+	TimelineItems struct {
+		Nodes []struct {
+			ReadyForReviewEvent struct {
+				CreatedAt githubv4.DateTime
+			} `graphql:"... on ReadyForReviewEvent"`
+		}
+	} `graphql:"timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1)"`
+	// Reviews holds the first submitted review, if there is one.
+	// Pending reviews are left out because only their author can see them and they have no submittedAt.
+	Reviews struct {
+		Nodes []struct {
+			SubmittedAt *githubv4.DateTime
+		}
+	} `graphql:"reviews(first: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED])"`
+	ReviewDecision *githubv4.PullRequestReviewDecision
+	Additions      int64
+	Deletions      int64
+	ChangedFiles   int64
+}
+
+// readyForReviewAt is when the pull request last left draft, or nil if it never did
+func (pr branchPullRequest) readyForReviewAt() *time.Time {
+	if len(pr.TimelineItems.Nodes) == 0 {
+		return nil
+	}
+	return &pr.TimelineItems.Nodes[0].ReadyForReviewEvent.CreatedAt.Time
+}
+
+// firstReviewAt is when the first review was submitted, or nil without reviews
+func (pr branchPullRequest) firstReviewAt() *time.Time {
+	if len(pr.Reviews.Nodes) == 0 {
+		return nil
+	}
+	return optionalTime(pr.Reviews.Nodes[0].SubmittedAt)
 }
 
 // branchPullRequestConnection is the result of one aliased pullRequests(headRefName:) field
@@ -54,6 +92,15 @@ func (p BranchPullRequests) Frames() data.Frames {
 		data.NewField("base_ref", nil, []string{}),
 		data.NewField("head_repository", nil, []*string{}),
 		data.NewField("default_branch", nil, []*string{}),
+		data.NewField("title", nil, []string{}),
+		data.NewField("url", nil, []string{}),
+		data.NewField("is_draft", nil, []bool{}),
+		data.NewField("ready_for_review_at", nil, []*time.Time{}),
+		data.NewField("first_review_at", nil, []*time.Time{}),
+		data.NewField("review_decision", nil, []*string{}),
+		data.NewField("additions", nil, []int64{}),
+		data.NewField("deletions", nil, []int64{}),
+		data.NewField("changed_files", nil, []int64{}),
 	)
 
 	for _, v := range p {
@@ -61,6 +108,11 @@ func (p BranchPullRequests) Frames() data.Frames {
 		var headRepository *string
 		if pr.HeadRepository != nil {
 			headRepository = &pr.HeadRepository.NameWithOwner
+		}
+		var reviewDecision *string
+		if pr.ReviewDecision != nil {
+			decision := string(*pr.ReviewDecision)
+			reviewDecision = &decision
 		}
 		frame.AppendRow(
 			v.Repository,
@@ -73,6 +125,15 @@ func (p BranchPullRequests) Frames() data.Frames {
 			pr.BaseRefName,
 			headRepository,
 			v.DefaultBranch,
+			pr.Title,
+			pr.URL,
+			pr.IsDraft,
+			pr.readyForReviewAt(),
+			pr.firstReviewAt(),
+			reviewDecision,
+			pr.Additions,
+			pr.Deletions,
+			pr.ChangedFiles,
 		)
 	}
 
@@ -95,7 +156,12 @@ func optionalTime(t *githubv4.DateTime) *time.Time {
 //	    nameWithOwner
 //	    defaultBranchRef { name }
 //	    b0: pullRequests(headRefName: $h0, first: 5, orderBy: {field: CREATED_AT, direction: DESC}) {
-//	      nodes { number state headRefName baseRefName createdAt mergedAt closedAt headRepository { nameWithOwner } }
+//	      nodes {
+//	        number state headRefName baseRefName createdAt mergedAt closedAt headRepository { nameWithOwner }
+//	        title url isDraft reviewDecision additions deletions changedFiles
+//	        timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) { nodes { ... on ReadyForReviewEvent { createdAt } } }
+//	        reviews(first: 1, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) { nodes { submittedAt } }
+//	      }
 //	    }
 //	    b1: ...
 //	  }
