@@ -709,19 +709,34 @@ The **Branches** field accepts dashboard variables. A multi-value variable such 
 
 The response includes one row per pull request, with at most the five newest pull requests per branch. Branches without a pull request return no rows.
 
-| Name            | Description                                                                                                            |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| repository      | Repository the pull requests belong to (`owner/name`)                                                                  |
-| head_ref        | Branch the pull request was opened from                                                                                |
-| number          | Pull request number                                                                                                    |
-| state           | `OPEN`, `CLOSED`, or `MERGED`                                                                                          |
-| created_at      | When the pull request was opened                                                                                       |
-| merged_at       | When the pull request was merged, if it was                                                                            |
-| closed_at       | When the pull request was closed, if it was                                                                            |
-| base_ref        | Branch the pull request targets                                                                                        |
-| head_repository | Repository the head branch lives in (`owner/name`); differs from `repository` for forks, empty if the fork was deleted |
-| default_branch  | The repository's default branch                                                                                        |
-| title           | Pull request title                                                                                                     |
+| Name                | Description                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| repository          | Repository the pull requests belong to (`owner/name`)                                                                                                           |
+| head_ref            | Branch the pull request was opened from                                                                                                                         |
+| number              | Pull request number                                                                                                                                             |
+| state               | `OPEN`, `CLOSED`, or `MERGED`                                                                                                                                   |
+| created_at          | When the pull request was opened                                                                                                                                |
+| merged_at           | When the pull request was merged, if it was                                                                                                                     |
+| closed_at           | When the pull request was closed, if it was                                                                                                                     |
+| base_ref            | Branch the pull request targets                                                                                                                                 |
+| head_repository     | Repository the head branch lives in (`owner/name`); differs from `repository` for forks, empty if the fork was deleted                                          |
+| default_branch      | The repository's default branch                                                                                                                                 |
+| title               | Pull request title                                                                                                                                              |
+| url                 | Link to the pull request on GitHub or GitHub Enterprise                                                                                                         |
+| is_draft            | Whether the pull request is a draft                                                                                                                             |
+| ready_for_review_at | When the pull request was last marked ready for review, empty if it never left draft                                                                            |
+| first_review_at     | When the first review was submitted, empty without reviews                                                                                                      |
+| review_decision     | `APPROVED`, `CHANGES_REQUESTED`, or `REVIEW_REQUIRED`; empty if the repository requires no review                                                               |
+| additions           | Number of added lines                                                                                                                                           |
+| deletions           | Number of deleted lines                                                                                                                                         |
+| changed_files       | Number of changed files                                                                                                                                         |
+| author              | Login of the pull request author, empty if the account was deleted                                                                                              |
+| merged_by           | Login of the user who merged the pull request, if it was merged                                                                                                 |
+| labels              | Comma-separated names of the first 10 labels, empty without labels                                                                                              |
+| ci_status           | Combined status of the checks and commit statuses on the head commit: `SUCCESS`, `FAILURE`, `PENDING`, `ERROR`, or `EXPECTED`; empty without checks or statuses |
+| linked_issues       | Number of issues the pull request closes when merged                                                                                                            |
+| comments            | Number of comments on the pull request                                                                                                                          |
+| review_threads      | Number of review threads                                                                                                                                        |
 
 ### Pull request reviews
 
