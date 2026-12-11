@@ -2,16 +2,16 @@
 //  
 //  Frame[0] 
 //  Name: pull_requests_for_branches
-//  Dimensions: 26 Fields by 3 Rows
-//  +--------------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+--------------------------+----------------------+---------------------------------+-------------------------------------------------------------+----------------+-------------------------------+-------------------------------+-----------------------+-----------------+-----------------+---------------------+-----------------+-----------------+---------------------+-----------------+---------------------+----------------+----------------------+
-//  | Name: repository         | Name: head_ref  | Name: number  | Name: state    | Name: created_at              | Name: merged_at               | Name: closed_at               | Name: base_ref | Name: head_repository    | Name: default_branch | Name: title                     | Name: url                                                   | Name: is_draft | Name: ready_for_review_at     | Name: first_review_at         | Name: review_decision | Name: additions | Name: deletions | Name: changed_files | Name: author    | Name: merged_by | Name: labels        | Name: ci_status | Name: linked_issues | Name: comments | Name: review_threads |
-//  | Labels:                  | Labels:         | Labels:       | Labels:        | Labels:                       | Labels:                       | Labels:                       | Labels:        | Labels:                  | Labels:              | Labels:                         | Labels:                                                     | Labels:        | Labels:                       | Labels:                       | Labels:               | Labels:         | Labels:         | Labels:             | Labels:         | Labels:         | Labels:             | Labels:         | Labels:             | Labels:        | Labels:              |
-//  | Type: []string           | Type: []string  | Type: []int64 | Type: []string | Type: []time.Time             | Type: []*time.Time            | Type: []*time.Time            | Type: []string | Type: []*string          | Type: []*string      | Type: []string                  | Type: []string                                              | Type: []bool   | Type: []*time.Time            | Type: []*time.Time            | Type: []*string       | Type: []int64   | Type: []int64   | Type: []int64       | Type: []*string | Type: []*string | Type: []string      | Type: []*string | Type: []int64       | Type: []int64  | Type: []int64        |
-//  +--------------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+--------------------------+----------------------+---------------------------------+-------------------------------------------------------------+----------------+-------------------------------+-------------------------------+-----------------------+-----------------+-----------------+---------------------+-----------------+-----------------+---------------------+-----------------+---------------------+----------------+----------------------+
-//  | example-org/example-repo | feat/a          | 12            | MERGED         | 2026-10-01 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | main           | example-org/example-repo | main                 | feat: add a widget              | https://github.example.com/example-org/example-repo/pull/12 | false          | 2026-10-01 12:00:00 +0000 UTC | 2026-10-01 15:00:00 +0000 UTC | APPROVED              | 120             | 30              | 4                   | alice           | bob             | enhancement,area/ui | SUCCESS         | 2                   | 5              | 3                    |
-//  | example-org/example-repo | feat/a          | 7             | CLOSED         | 2026-09-01 10:00:00 +0000 UTC | null                          | 2026-09-03 10:00:00 +0000 UTC | main           | null                     | main                 | Widget experiment               | https://github.example.com/example-org/example-repo/pull/7  | false          | null                          | null                          | null                  | 1               | 0               | 1                   | null            | null            |                     | null            | 0                   | 0              | 0                    |
-//  | example-org/example-repo | fix/"quoted" $x | 30            | OPEN           | 2026-10-05 10:00:00 +0000 UTC | null                          | null                          | release-1.0    | someone/example-repo     | main                 | fix: handle quoted branch names | https://github.example.com/example-org/example-repo/pull/30 | true           | null                          | null                          | CHANGES_REQUESTED     | 8               | 2               | 1                   | carol           | null            | bug                 | null            | 1                   | 1              | 0                    |
-//  +--------------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+--------------------------+----------------------+---------------------------------+-------------------------------------------------------------+----------------+-------------------------------+-------------------------------+-----------------------+-----------------+-----------------+---------------------+-----------------+-----------------+---------------------+-----------------+---------------------+----------------+----------------------+
+//  Dimensions: 19 Fields by 3 Rows
+//  +--------------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+--------------------------+----------------------+---------------------------------+-------------------------------------------------------------+----------------+-------------------------------+-------------------------------+-----------------------+-----------------+-----------------+---------------------+
+//  | Name: repository         | Name: head_ref  | Name: number  | Name: state    | Name: created_at              | Name: merged_at               | Name: closed_at               | Name: base_ref | Name: head_repository    | Name: default_branch | Name: title                     | Name: url                                                   | Name: is_draft | Name: ready_for_review_at     | Name: first_review_at         | Name: review_decision | Name: additions | Name: deletions | Name: changed_files |
+//  | Labels:                  | Labels:         | Labels:       | Labels:        | Labels:                       | Labels:                       | Labels:                       | Labels:        | Labels:                  | Labels:              | Labels:                         | Labels:                                                     | Labels:        | Labels:                       | Labels:                       | Labels:               | Labels:         | Labels:         | Labels:             |
+//  | Type: []string           | Type: []string  | Type: []int64 | Type: []string | Type: []time.Time             | Type: []*time.Time            | Type: []*time.Time            | Type: []string | Type: []*string          | Type: []*string      | Type: []string                  | Type: []string                                              | Type: []bool   | Type: []*time.Time            | Type: []*time.Time            | Type: []*string       | Type: []int64   | Type: []int64   | Type: []int64       |
+//  +--------------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+--------------------------+----------------------+---------------------------------+-------------------------------------------------------------+----------------+-------------------------------+-------------------------------+-----------------------+-----------------+-----------------+---------------------+
+//  | example-org/example-repo | feat/a          | 12            | MERGED         | 2026-10-01 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | 2026-10-02 10:00:00 +0000 UTC | main           | example-org/example-repo | main                 | feat: add a widget              | https://github.example.com/example-org/example-repo/pull/12 | false          | 2026-10-01 12:00:00 +0000 UTC | 2026-10-01 15:00:00 +0000 UTC | APPROVED              | 120             | 30              | 4                   |
+//  | example-org/example-repo | feat/a          | 7             | CLOSED         | 2026-09-01 10:00:00 +0000 UTC | null                          | 2026-09-03 10:00:00 +0000 UTC | main           | null                     | main                 | Widget experiment               | https://github.example.com/example-org/example-repo/pull/7  | false          | null                          | null                          | null                  | 1               | 0               | 1                   |
+//  | example-org/example-repo | fix/"quoted" $x | 30            | OPEN           | 2026-10-05 10:00:00 +0000 UTC | null                          | null                          | release-1.0    | someone/example-repo     | main                 | fix: handle quoted branch names | https://github.example.com/example-org/example-repo/pull/30 | true           | null                          | null                          | CHANGES_REQUESTED     | 8               | 2               | 1                   |
+//  +--------------------------+-----------------+---------------+----------------+-------------------------------+-------------------------------+-------------------------------+----------------+--------------------------+----------------------+---------------------------------+-------------------------------------------------------------+----------------+-------------------------------+-------------------------------+-----------------------+-----------------+-----------------+---------------------+
 //  
 //  
 //  🌟 This was machine generated.  Do not edit. 🌟
@@ -161,58 +161,6 @@
             "typeInfo": {
               "frame": "int64"
             }
-          },
-          {
-            "name": "author",
-            "type": "string",
-            "typeInfo": {
-              "frame": "string",
-              "nullable": true
-            }
-          },
-          {
-            "name": "merged_by",
-            "type": "string",
-            "typeInfo": {
-              "frame": "string",
-              "nullable": true
-            }
-          },
-          {
-            "name": "labels",
-            "type": "string",
-            "typeInfo": {
-              "frame": "string"
-            }
-          },
-          {
-            "name": "ci_status",
-            "type": "string",
-            "typeInfo": {
-              "frame": "string",
-              "nullable": true
-            }
-          },
-          {
-            "name": "linked_issues",
-            "type": "number",
-            "typeInfo": {
-              "frame": "int64"
-            }
-          },
-          {
-            "name": "comments",
-            "type": "number",
-            "typeInfo": {
-              "frame": "int64"
-            }
-          },
-          {
-            "name": "review_threads",
-            "type": "number",
-            "typeInfo": {
-              "frame": "int64"
-            }
           }
         ]
       },
@@ -312,41 +260,6 @@
             4,
             1,
             1
-          ],
-          [
-            "alice",
-            null,
-            "carol"
-          ],
-          [
-            "bob",
-            null,
-            null
-          ],
-          [
-            "enhancement,area/ui",
-            "",
-            "bug"
-          ],
-          [
-            "SUCCESS",
-            null,
-            null
-          ],
-          [
-            2,
-            0,
-            1
-          ],
-          [
-            5,
-            0,
-            1
-          ],
-          [
-            3,
-            0,
-            0
           ]
         ]
       }

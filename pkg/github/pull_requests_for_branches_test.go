@@ -52,25 +52,16 @@ const pullRequestsForBranchesResponse = `{"data":{"repository":{
   "b0":{"nodes":[
     {"number":12,"state":"MERGED","headRefName":"feat/a","baseRefName":"main","createdAt":"2026-10-01T10:00:00Z","mergedAt":"2026-10-02T10:00:00Z","closedAt":"2026-10-02T10:00:00Z","headRepository":{"nameWithOwner":"example-org/example-repo"},"title":"feat: add a widget",
      "url":"https://github.example.com/example-org/example-repo/pull/12","isDraft":false,"reviewDecision":"APPROVED","additions":120,"deletions":30,"changedFiles":4,
-     "timelineItems":{"nodes":[{"createdAt":"2026-10-01T12:00:00Z"}]},"reviews":{"nodes":[{"submittedAt":"2026-10-01T15:00:00Z"}]},
-     "author":{"login":"alice"},"mergedBy":{"login":"bob"},"labels":{"nodes":[{"name":"enhancement"},{"name":"area/ui"}]},
-     "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"SUCCESS"}}}]},
-     "closingIssuesReferences":{"totalCount":2},"comments":{"totalCount":5},"reviewThreads":{"totalCount":3}},
+     "timelineItems":{"nodes":[{"createdAt":"2026-10-01T12:00:00Z"}]},"reviews":{"nodes":[{"submittedAt":"2026-10-01T15:00:00Z"}]}},
     {"number":7,"state":"CLOSED","headRefName":"feat/a","baseRefName":"main","createdAt":"2026-09-01T10:00:00Z","mergedAt":null,"closedAt":"2026-09-03T10:00:00Z","headRepository":null,"title":"Widget experiment",
      "url":"https://github.example.com/example-org/example-repo/pull/7","isDraft":false,"reviewDecision":null,"additions":1,"deletions":0,"changedFiles":1,
-     "timelineItems":{"nodes":[]},"reviews":{"nodes":[]},
-     "author":null,"mergedBy":null,"labels":{"nodes":[]},
-     "commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]},
-     "closingIssuesReferences":{"totalCount":0},"comments":{"totalCount":0},"reviewThreads":{"totalCount":0}}
+     "timelineItems":{"nodes":[]},"reviews":{"nodes":[]}}
   ]},
   "b1":{"nodes":[]},
   "b2":{"nodes":[
     {"number":30,"state":"OPEN","headRefName":"fix/\"quoted\" $x","baseRefName":"release-1.0","createdAt":"2026-10-05T10:00:00Z","mergedAt":null,"closedAt":null,"headRepository":{"nameWithOwner":"someone/example-repo"},"title":"fix: handle quoted branch names",
      "url":"https://github.example.com/example-org/example-repo/pull/30","isDraft":true,"reviewDecision":"CHANGES_REQUESTED","additions":8,"deletions":2,"changedFiles":1,
-     "timelineItems":{"nodes":[]},"reviews":{"nodes":[{"submittedAt":null}]},
-     "author":{"login":"carol"},"mergedBy":null,"labels":{"nodes":[{"name":"bug"}]},
-     "commits":{"nodes":[]},
-     "closingIssuesReferences":{"totalCount":1},"comments":{"totalCount":1},"reviewThreads":{"totalCount":0}}
+     "timelineItems":{"nodes":[]},"reviews":{"nodes":[{"submittedAt":null}]}}
   ]}
 }}}`
 
@@ -110,10 +101,7 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 			"headRepository{nameWithOwner},title,url,isDraft,",
 			"timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1){nodes{... on ReadyForReviewEvent{createdAt}}}",
 			"reviews(first: 1){nodes{submittedAt}}",
-			"reviewDecision,additions,deletions,changedFiles,author{login},mergedBy{login}",
-			"labels(first: 10){nodes{name}}",
-			"commits(last: 1){nodes{commit{statusCheckRollup{state}}}}",
-			"closingIssuesReferences{totalCount},comments{totalCount},reviewThreads{totalCount}",
+			"reviewDecision,additions,deletions,changedFiles}",
 		} {
 			if !strings.Contains(got.Query, want) {
 				t.Errorf("query missing %q: %s", want, got.Query)
@@ -159,21 +147,6 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 		if merged.Additions != 120 || merged.Deletions != 30 || merged.ChangedFiles != 4 {
 			t.Errorf("additions/deletions/changed_files = %d/%d/%d", merged.Additions, merged.Deletions, merged.ChangedFiles)
 		}
-		if login := optionalLogin(merged.Author); login == nil || *login != "alice" {
-			t.Errorf("author = %v", login)
-		}
-		if login := optionalLogin(merged.MergedBy); login == nil || *login != "bob" {
-			t.Errorf("merged_by = %v", login)
-		}
-		if labels := merged.labels(); labels != "enhancement,area/ui" {
-			t.Errorf("labels = %q", labels)
-		}
-		if status := merged.ciStatus(); status == nil || *status != "SUCCESS" {
-			t.Errorf("ci_status = %v", status)
-		}
-		if merged.ClosingIssuesReferences.TotalCount != 2 || merged.Comments.TotalCount != 5 || merged.ReviewThreads.TotalCount != 3 {
-			t.Errorf("linked_issues/comments/review_threads = %d/%d/%d", merged.ClosingIssuesReferences.TotalCount, merged.Comments.TotalCount, merged.ReviewThreads.TotalCount)
-		}
 	})
 
 	t.Run("missing pull request details are null", func(t *testing.T) {
@@ -189,18 +162,6 @@ func TestGetPullRequestsForBranches(t *testing.T) {
 		}
 		if closed.ReviewDecision != nil {
 			t.Error("review_decision must be null when GitHub returns none")
-		}
-		if optionalLogin(closed.Author) != nil || optionalLogin(closed.MergedBy) != nil {
-			t.Error("author and merged_by must be null for a deleted or missing account")
-		}
-		if closed.labels() != "" {
-			t.Errorf("labels = %q, want empty", closed.labels())
-		}
-		if closed.ciStatus() != nil {
-			t.Error("ci_status must be null without a status check rollup")
-		}
-		if draft.ciStatus() != nil {
-			t.Error("ci_status must be null without commits")
 		}
 	})
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"reflect"
-	"strings"
 	"time"
 
 	"github.com/grafana/github-datasource/pkg/models"
@@ -45,37 +44,6 @@ type branchPullRequest struct {
 	Additions      int64
 	Deletions      int64
 	ChangedFiles   int64
-	// Author and MergedBy are null when the account was deleted
-	Author *struct {
-		Login string
-	}
-	MergedBy *struct {
-		Login string
-	}
-	Labels struct {
-		Nodes []struct {
-			Name string
-		}
-	} `graphql:"labels(first: 10)"`
-	// Commits holds the head commit, whose status check rollup is null when it has no checks or statuses
-	Commits struct {
-		Nodes []struct {
-			Commit struct {
-				StatusCheckRollup *struct {
-					State githubv4.StatusState
-				}
-			}
-		}
-	} `graphql:"commits(last: 1)"`
-	ClosingIssuesReferences struct {
-		TotalCount int64
-	}
-	Comments struct {
-		TotalCount int64
-	}
-	ReviewThreads struct {
-		TotalCount int64
-	}
 }
 
 // readyForReviewAt is when the pull request last left draft, or nil if it never did
@@ -92,31 +60,6 @@ func (pr branchPullRequest) firstReviewAt() *time.Time {
 		return nil
 	}
 	return optionalTime(pr.Reviews.Nodes[0].SubmittedAt)
-}
-
-// ciStatus is the status check rollup state of the head commit, or nil without checks or statuses
-func (pr branchPullRequest) ciStatus() *string {
-	if len(pr.Commits.Nodes) == 0 || pr.Commits.Nodes[0].Commit.StatusCheckRollup == nil {
-		return nil
-	}
-	state := string(pr.Commits.Nodes[0].Commit.StatusCheckRollup.State)
-	return &state
-}
-
-// labels is the comma-separated list of label names, or an empty string without labels
-func (pr branchPullRequest) labels() string {
-	names := make([]string, len(pr.Labels.Nodes))
-	for i, label := range pr.Labels.Nodes {
-		names[i] = label.Name
-	}
-	return strings.Join(names, ",")
-}
-
-func optionalLogin(actor *struct{ Login string }) *string {
-	if actor == nil {
-		return nil
-	}
-	return &actor.Login
 }
 
 // branchPullRequestConnection is the result of one aliased pullRequests(headRefName:) field
@@ -157,13 +100,6 @@ func (p BranchPullRequests) Frames() data.Frames {
 		data.NewField("additions", nil, []int64{}),
 		data.NewField("deletions", nil, []int64{}),
 		data.NewField("changed_files", nil, []int64{}),
-		data.NewField("author", nil, []*string{}),
-		data.NewField("merged_by", nil, []*string{}),
-		data.NewField("labels", nil, []string{}),
-		data.NewField("ci_status", nil, []*string{}),
-		data.NewField("linked_issues", nil, []int64{}),
-		data.NewField("comments", nil, []int64{}),
-		data.NewField("review_threads", nil, []int64{}),
 	)
 
 	for _, v := range p {
@@ -197,13 +133,6 @@ func (p BranchPullRequests) Frames() data.Frames {
 			pr.Additions,
 			pr.Deletions,
 			pr.ChangedFiles,
-			optionalLogin(pr.Author),
-			optionalLogin(pr.MergedBy),
-			pr.labels(),
-			pr.ciStatus(),
-			pr.ClosingIssuesReferences.TotalCount,
-			pr.Comments.TotalCount,
-			pr.ReviewThreads.TotalCount,
 		)
 	}
 
@@ -231,10 +160,6 @@ func optionalTime(t *githubv4.DateTime) *time.Time {
 //	        title url isDraft reviewDecision additions deletions changedFiles
 //	        timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) { nodes { ... on ReadyForReviewEvent { createdAt } } }
 //	        reviews(first: 1) { nodes { submittedAt } }
-//	        author { login } mergedBy { login }
-//	        labels(first: 10) { nodes { name } }
-//	        commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-//	        closingIssuesReferences { totalCount } comments { totalCount } reviewThreads { totalCount }
 //	      }
 //	    }
 //	    b1: ...
