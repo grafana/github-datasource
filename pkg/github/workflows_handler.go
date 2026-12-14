@@ -46,7 +46,7 @@ func (s *QueryHandler) handleWorkflowRunsQuery(ctx context.Context, q backend.Da
 		return *err
 	}
 
-	return dfutil.FrameResponseWithError(s.Datasource.HandleWorkflowRunsQuery(ctx, query, q))
+	return dfutil.PartialFrameResponse(s.Datasource.HandleWorkflowRunsQuery(ctx, query, q))
 }
 
 // HandleWorkflowRuns handles the plugin query for GitHub workflows
@@ -62,7 +62,7 @@ func (s *QueryHandler) handleWorkflowJobStepsQuery(ctx context.Context, q backen
 		return *err
 	}
 
-	return dfutil.FrameResponseWithError(s.Datasource.HandleWorkflowJobStepsQuery(ctx, query, q))
+	return dfutil.PartialFrameResponse(s.Datasource.HandleWorkflowJobStepsQuery(ctx, query, q))
 }
 
 // HandleWorkflowJobSteps handles queries for Actions job step durations.

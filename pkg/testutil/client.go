@@ -67,6 +67,11 @@ func (c *TestClient) GetWorkflowRuns(ctx context.Context, owner, repo, workflow 
 	panic("unimplemented")
 }
 
+// CachedWorkflowJobs is not implemented because it is not being used at the moment.
+func (c *TestClient) CachedWorkflowJobs(string, string, *googlegithub.WorkflowRun, googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, bool) {
+	panic("unimplemented")
+}
+
 func (c *TestClient) ListWorkflowRunsPage(context.Context, string, string, string, string, backend.TimeRange, googlegithub.ListOptions) (*googlegithub.WorkflowRuns, *googlegithub.Response, error) {
 	panic("unimplemented")
 }

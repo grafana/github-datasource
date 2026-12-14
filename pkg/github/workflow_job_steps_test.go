@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/grafana/github-datasource/pkg/models"
@@ -21,6 +22,9 @@ type jobStepsTestClient struct {
 	calls    []int
 	jobsErr  error
 	pages    int // job pages per run; 0 means 2
+	failRun  int64
+	cached   int // leading job pages served from the cache
+	mu       sync.Mutex
 	runCalls []googlegithub.ListOptions
 	total    int
 }
@@ -30,11 +34,26 @@ func (c *jobStepsTestClient) ListWorkflowRunsPage(_ context.Context, _, _, _, _ 
 	return &googlegithub.WorkflowRuns{WorkflowRuns: c.runs, TotalCount: googlegithub.Ptr(c.total)}, &googlegithub.Response{}, nil
 }
 
+func (c *jobStepsTestClient) CachedWorkflowJobs(_, _ string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, bool) {
+	if opts.Page > c.cached {
+		return nil, 0, false
+	}
+	jobs, next := c.page(run, opts)
+	return jobs, next, true
+}
+
 func (c *jobStepsTestClient) ListWorkflowJobs(_ context.Context, _, _ string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.calls = append(c.calls, opts.Page)
-	if c.jobsErr != nil {
+	if c.jobsErr != nil && (c.failRun == 0 || c.failRun == run.GetID()) {
 		return nil, 0, c.jobsErr
 	}
+	jobs, next := c.page(run, opts)
+	return jobs, next, nil
+}
+
+func (c *jobStepsTestClient) page(run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int) {
 	pages := c.pages
 	if pages == 0 {
 		pages = 2
@@ -44,7 +63,7 @@ func (c *jobStepsTestClient) ListWorkflowJobs(_ context.Context, _, _ string, ru
 		next = opts.Page + 1
 	}
 	job := &googlegithub.WorkflowJob{Steps: []*googlegithub.TaskStep{{Name: googlegithub.Ptr(fmt.Sprint(run.GetID()))}}}
-	return []*googlegithub.WorkflowJob{job}, next, nil
+	return []*googlegithub.WorkflowJob{job}, next
 }
 
 func TestGetWorkflowJobSteps(t *testing.T) {
@@ -70,6 +89,26 @@ func TestGetWorkflowJobSteps(t *testing.T) {
 		require.Equal(t, workflowJobStepsRequestLimit, frame.Rows())
 		require.Len(t, frame.Meta.Notices, 1)
 		require.Contains(t, frame.Meta.Notices[0].Text, "incomplete")
+	})
+	t.Run("cached pages do not use the budget", func(t *testing.T) {
+		client := &jobStepsTestClient{cached: 50, pages: workflowJobStepsRequestLimit + 50, runs: []*googlegithub.WorkflowRun{{ID: googlegithub.Ptr(int64(12))}}}
+		result, err := getWorkflowJobSteps(t.Context(), client, "owner", "repo", "", "", backend.TimeRange{})
+		require.NoError(t, err)
+		require.Len(t, client.calls, workflowJobStepsRequestLimit)
+		require.Equal(t, workflowJobStepsRequestLimit+50, result.Frames()[0].Rows())
+		require.Empty(t, result.Frames()[0].Meta.Notices)
+	})
+	t.Run("keeps other runs when one fails, in run order", func(t *testing.T) {
+		client := &jobStepsTestClient{pages: 1, jobsErr: errors.New("rate limited"), failRun: 5}
+		for i := int64(1); i <= 5; i++ {
+			client.runs = append(client.runs, &googlegithub.WorkflowRun{ID: googlegithub.Ptr(i)})
+		}
+		result, err := getWorkflowJobSteps(t.Context(), client, "owner", "repo", "", "", backend.TimeRange{})
+		require.ErrorContains(t, err, "workflow run 5")
+		require.Len(t, result.jobs, 4)
+		for i, row := range result.jobs {
+			require.Equal(t, int64(i+1), row.run.GetID())
+		}
 	})
 	t.Run("job pagination", func(t *testing.T) {
 		client := &jobStepsTestClient{runs: []*googlegithub.WorkflowRun{{ID: googlegithub.Ptr(int64(12))}}}

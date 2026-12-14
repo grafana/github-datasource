@@ -87,7 +87,7 @@ func createAppClient(settings models.Settings, opts httpclient.Options) (*Client
 		return nil, backend.DownstreamError(errors.New("error creating token source"))
 	}
 
-	httpClient.Transport = itr
+	httpClient.Transport = newConditionalTransport(itr)
 	if settings.GitHubURL == "" {
 		return &Client{
 			restClient:    googlegithub.NewClient(httpClient),
@@ -121,6 +121,7 @@ func createAccessTokenClient(ctx context.Context, settings models.Settings, opts
 			Source: oauth2.ReuseTokenSource(nil, src),
 		}
 	}
+	httpClient.Transport = newConditionalTransport(httpClient.Transport)
 	if settings.GitHubURL == "" {
 		return &Client{
 			restClient:    googlegithub.NewClient(httpClient),
@@ -429,20 +430,30 @@ type workflowJobsPage struct {
 	next int
 }
 
+func jobsKey(owner, repo string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) workflowJobsKey {
+	return workflowJobsKey{strings.ToLower(owner), strings.ToLower(repo), run.GetID(), int64(run.GetRunAttempt()), opts.Page, opts.PerPage}
+}
+
+// CachedWorkflowJobs returns a page of a completed run attempt if it is already cached.
+func (client *Client) CachedWorkflowJobs(owner, repo string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, bool) {
+	if run.GetRunAttempt() <= 0 || run.GetStatus() != runStatusCompleted {
+		return nil, 0, false
+	}
+	client.workflowJobsMu.Lock()
+	defer client.workflowJobsMu.Unlock()
+	cached, found := client.workflowJobs[jobsKey(owner, repo, run, opts)]
+	return cached.jobs, cached.next, found
+}
+
 // ListWorkflowJobs returns a page for the observed run attempt. Only completed,
 // explicitly identified attempts are cached, per authenticated data source client.
 func (client *Client) ListWorkflowJobs(ctx context.Context, owner, repo string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, error) {
-	id, attempt := run.GetID(), int64(run.GetRunAttempt())
-	key := workflowJobsKey{strings.ToLower(owner), strings.ToLower(repo), id, attempt, opts.Page, opts.PerPage}
-	cacheable := attempt > 0 && run.GetStatus() == runStatusCompleted
-	if cacheable {
-		client.workflowJobsMu.Lock()
-		cached, found := client.workflowJobs[key]
-		client.workflowJobsMu.Unlock()
-		if found {
-			return cached.jobs, cached.next, nil
-		}
+	if jobs, next, found := client.CachedWorkflowJobs(owner, repo, run, opts); found {
+		return jobs, next, nil
 	}
+	id, attempt := run.GetID(), int64(run.GetRunAttempt())
+	key := jobsKey(owner, repo, run, opts)
+	cacheable := attempt > 0 && run.GetStatus() == runStatusCompleted
 	var jobs *googlegithub.Jobs
 	var response *googlegithub.Response
 	var err error

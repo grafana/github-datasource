@@ -260,30 +260,47 @@ func (workflowRuns WorkflowRunsWrapper) Frames() data.Frames {
 			workflowRun.Conclusion,
 			workflowRun.Event,
 			workflowRun.WorkflowID,
-			int64(*workflowRun.RunNumber),
+			int64(workflowRun.GetRunNumber()),
 		)
 	}
 
 	frame.Meta = &data.FrameMeta{PreferredVisualization: data.VisTypeTable}
-	if len(workflowRuns) >= workflowRunsSearchLimit {
-		frame.AppendNotices(data.Notice{
-			Severity: data.NoticeSeverityWarning,
-			Text:     fmt.Sprintf("Results may be incomplete: GitHub returns at most %d workflow runs per query. Narrow the time range or set a branch or workflow filter.", workflowRunsSearchLimit),
-		})
-	}
 	return data.Frames{frame}
 }
 
-// GetWorkflowRuns gets all workflows runs for a GitHub repository and workflow
-func GetWorkflowRuns(ctx context.Context, client models.Client, opts models.WorkflowRunsOptions, timeRange backend.TimeRange) (WorkflowRunsWrapper, error) {
+type workflowRunsResult struct {
+	runs      WorkflowRunsWrapper
+	truncated bool
+}
+
+func (r workflowRunsResult) Frames() data.Frames {
+	frames := r.runs.Frames()
+	if r.truncated {
+		frames[0].AppendNotices(data.Notice{
+			Severity: data.NoticeSeverityWarning,
+			Text:     fmt.Sprintf("Results are incomplete: GitHub returns at most %d workflow runs per query. Narrow the time range or set a branch or workflow filter.", workflowRunsSearchLimit),
+		})
+	}
+	return frames
+}
+
+// GetWorkflowRuns gets all workflows runs for a GitHub repository and workflow.
+// On error it also returns the runs from the pages already read.
+func GetWorkflowRuns(ctx context.Context, client models.Client, opts models.WorkflowRunsOptions, timeRange backend.TimeRange) (workflowRunsResult, error) {
+	var result workflowRunsResult
 	if opts.Owner == "" || opts.Repository == "" {
-		return nil, nil
+		return result, nil
 	}
 
-	workflowRuns, err := client.GetWorkflowRuns(ctx, opts.Owner, opts.Repository, opts.Workflow, opts.Branch, timeRange)
-	if err != nil {
-		return nil, err
+	for page := 1; page != 0; {
+		runs, response, err := client.ListWorkflowRunsPage(ctx, opts.Owner, opts.Repository, opts.Workflow, opts.Branch, timeRange, googlegithub.ListOptions{Page: page, PerPage: 100})
+		if err != nil {
+			return result, fmt.Errorf("listing workflow runs: %w", err)
+		}
+		result.runs = append(result.runs, runs.WorkflowRuns...)
+		result.truncated = runs.GetTotalCount() > workflowRunsSearchLimit
+		page = response.NextPage
 	}
 
-	return WorkflowRunsWrapper(workflowRuns), nil
+	return result, nil
 }
