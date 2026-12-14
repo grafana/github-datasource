@@ -46,3 +46,20 @@ func TestGetWorkflowRunsKeepsEarlierPagesOnError(t *testing.T) {
 	require.Error(t, response.Error)
 	require.Equal(t, 1, response.Frames[0].Rows())
 }
+
+func TestGetWorkflowRunsKeepsWarningAfterEmptyLastPage(t *testing.T) {
+	client := emptyLastPageClient{}
+	result, err := GetWorkflowRuns(t.Context(), client, models.WorkflowRunsOptions{Owner: "o", Repository: "r"}, backend.TimeRange{})
+	require.NoError(t, err)
+	require.True(t, result.truncated)
+}
+
+type emptyLastPageClient struct{ models.Client }
+
+func (emptyLastPageClient) ListWorkflowRunsPage(_ context.Context, _, _, _, _ string, _ backend.TimeRange, opts googlegithub.ListOptions) (*googlegithub.WorkflowRuns, *googlegithub.Response, error) {
+	if opts.Page == 2 {
+		return &googlegithub.WorkflowRuns{}, &googlegithub.Response{}, nil
+	}
+	total := 2500
+	return &googlegithub.WorkflowRuns{TotalCount: &total}, &googlegithub.Response{NextPage: 2}, nil
+}

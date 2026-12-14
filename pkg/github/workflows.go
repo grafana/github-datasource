@@ -298,7 +298,8 @@ func GetWorkflowRuns(ctx context.Context, client models.Client, opts models.Work
 			return result, fmt.Errorf("listing workflow runs: %w", err)
 		}
 		result.runs = append(result.runs, runs.WorkflowRuns...)
-		result.truncated = runs.GetTotalCount() > workflowRunsSearchLimit
+		// The empty page past the limit reports no total, so never clear the flag.
+		result.truncated = result.truncated || runs.GetTotalCount() > workflowRunsSearchLimit
 		page = response.NextPage
 	}
 
