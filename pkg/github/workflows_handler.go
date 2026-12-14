@@ -56,14 +56,18 @@ func (s *QueryHandler) HandleWorkflowRuns(ctx context.Context, req *backend.Quer
 	}, nil
 }
 
+func (s *QueryHandler) handleWorkflowJobStepsQuery(ctx context.Context, q backend.DataQuery) backend.DataResponse {
+	query := &models.WorkflowRunsQuery{}
+	if err := UnmarshalQuery(q.JSON, query); err != nil {
+		return *err
+	}
+
+	return dfutil.FrameResponseWithError(s.Datasource.HandleWorkflowJobStepsQuery(ctx, query, q))
+}
+
 // HandleWorkflowJobSteps handles queries for Actions job step durations.
 func (s *QueryHandler) HandleWorkflowJobSteps(ctx context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
-	responses := processQueries(ctx, req, func(ctx context.Context, q backend.DataQuery) backend.DataResponse {
-		var query models.WorkflowRunsQuery
-		if err := UnmarshalQuery(q.JSON, &query); err != nil {
-			return *err
-		}
-		return dfutil.FrameResponseWithError(s.Datasource.HandleWorkflowJobStepsQuery(ctx, &query, q))
-	})
-	return &backend.QueryDataResponse{Responses: responses}, nil
+	return &backend.QueryDataResponse{
+		Responses: processQueries(ctx, req, s.handleWorkflowJobStepsQuery),
+	}, nil
 }

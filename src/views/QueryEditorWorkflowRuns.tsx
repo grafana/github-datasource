@@ -26,6 +26,14 @@ export const QueryEditorWorkflowRuns = (props: Props) => {
               workflow: el.currentTarget.value,
             })
           }
+          onKeyDown={(el) => {
+            if (el.key === 'Enter') {
+              props.onChange({
+                ...props,
+                workflow: el.currentTarget.value,
+              });
+            }
+          }}
         />
       </EditorField>
       <EditorField label="Branch" tooltip="The branch to filter on (can be left empty)">
@@ -39,6 +47,14 @@ export const QueryEditorWorkflowRuns = (props: Props) => {
               branch: el.currentTarget.value,
             })
           }
+          onKeyDown={(el) => {
+            if (el.key === 'Enter') {
+              props.onChange({
+                ...props,
+                branch: el.currentTarget.value,
+              });
+            }
+          }}
         />
       </EditorField>
     </EditorRow>

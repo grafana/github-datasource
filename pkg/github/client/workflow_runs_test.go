@@ -113,3 +113,14 @@ func TestGetWorkflowRunsEndpoints(t *testing.T) {
 		})
 	}
 }
+
+func TestParseWorkflow(t *testing.T) {
+	for _, valid := range []string{"", "42", "ci.yml", "Release.YAML"} {
+		_, err := parseWorkflow(valid)
+		assert.NoError(t, err, valid)
+	}
+	for _, invalid := range []string{"137535905w", "CI", "-1", "0"} {
+		_, err := parseWorkflow(invalid)
+		assert.Error(t, err, invalid)
+	}
+}

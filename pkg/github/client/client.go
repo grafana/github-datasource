@@ -30,6 +30,7 @@ type Client struct {
 	authType       models.AuthType
 	workflowJobsMu sync.Mutex
 	workflowJobs   map[workflowJobsKey]workflowJobsPage
+	cachedJobs     int // jobs held across all workflowJobs pages
 }
 
 const (
@@ -411,6 +412,12 @@ func (client *Client) getWorkflowUsage(ctx context.Context, owner, repo string, 
 	return client.restClient.Actions.GetWorkflowUsageByFileName(ctx, owner, repo, workflow)
 }
 
+// The job cache is bounded by pages and by jobs, since a page holds up to 100 jobs.
+const (
+	maxCachedJobPages = 512
+	maxCachedJobs     = 5000
+)
+
 type workflowJobsKey struct {
 	owner, repo   string
 	run, attempt  int64
@@ -453,14 +460,17 @@ func (client *Client) ListWorkflowJobs(ctx context.Context, owner, repo string, 
 			client.workflowJobs = make(map[workflowJobsKey]workflowJobsPage)
 		}
 		// Keep memory bounded even when many dashboards query disjoint ranges.
-		const maxCachedJobPages = 512
-		if _, exists := client.workflowJobs[key]; !exists && len(client.workflowJobs) >= maxCachedJobPages {
-			for old := range client.workflowJobs {
-				delete(client.workflowJobs, old)
+		client.cachedJobs -= len(client.workflowJobs[key].jobs)
+		delete(client.workflowJobs, key)
+		for old, page := range client.workflowJobs {
+			if len(client.workflowJobs) < maxCachedJobPages && client.cachedJobs+len(jobs.Jobs) <= maxCachedJobs {
 				break
 			}
+			client.cachedJobs -= len(page.jobs)
+			delete(client.workflowJobs, old)
 		}
 		client.workflowJobs[key] = workflowJobsPage{jobs.Jobs, response.NextPage}
+		client.cachedJobs += len(jobs.Jobs)
 		client.workflowJobsMu.Unlock()
 	}
 	return jobs.Jobs, response.NextPage, nil
@@ -492,10 +502,27 @@ func (client *Client) getWorkflowRuns(ctx context.Context, owner, repo, workflow
 	return runs.WorkflowRuns, response.NextPage, nil
 }
 
+// parseWorkflow accepts a blank value, a numeric ID or a workflow file name. GitHub
+// also reads values such as "123w" as ID 123, so typos would match silently.
+func parseWorkflow(workflow string) (int64, error) {
+	lower := strings.ToLower(workflow)
+	if workflow == "" || strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml") {
+		return 0, nil
+	}
+	id, err := strconv.ParseInt(workflow, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, backend.DownstreamError(fmt.Errorf("invalid workflow %q: enter a workflow ID or a .yml or .yaml file name, or leave it blank", workflow))
+	}
+	return id, nil
+}
+
 // ListWorkflowRunsPage fetches just the requested page, preserving the API's total and next page.
 func (client *Client) ListWorkflowRunsPage(ctx context.Context, owner, repo, workflow, branch string, timeRange backend.TimeRange, page googlegithub.ListOptions) (*googlegithub.WorkflowRuns, *googlegithub.Response, error) {
 	workflow = strings.TrimSpace(workflow)
-	workflowID, _ := strconv.ParseInt(workflow, 10, 64)
+	workflowID, err := parseWorkflow(workflow)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	format := time.RFC3339
 	created := fmt.Sprintf("%s..%s", timeRange.From.Format(format), timeRange.To.Format(format))
@@ -503,7 +530,6 @@ func (client *Client) ListWorkflowRunsPage(ctx context.Context, owner, repo, wor
 	var (
 		runs     *googlegithub.WorkflowRuns
 		response *googlegithub.Response
-		err      error
 	)
 
 	opts := &googlegithub.ListWorkflowRunsOptions{

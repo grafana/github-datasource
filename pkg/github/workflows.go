@@ -218,6 +218,9 @@ func GetWorkflowUsage(ctx context.Context, client models.Client, opts models.Wor
 	return WorkflowUsageWrapper(data), nil
 }
 
+// workflowRunsSearchLimit is the most runs GitHub returns for a filtered run listing.
+const workflowRunsSearchLimit = 1000
+
 // WorkflowRunsWrapper is a list of GitHub workflow runs
 type WorkflowRunsWrapper []*googlegithub.WorkflowRun
 
@@ -262,6 +265,12 @@ func (workflowRuns WorkflowRunsWrapper) Frames() data.Frames {
 	}
 
 	frame.Meta = &data.FrameMeta{PreferredVisualization: data.VisTypeTable}
+	if len(workflowRuns) >= workflowRunsSearchLimit {
+		frame.AppendNotices(data.Notice{
+			Severity: data.NoticeSeverityWarning,
+			Text:     fmt.Sprintf("Results may be incomplete: GitHub returns at most %d workflow runs per query. Narrow the time range or set a branch or workflow filter.", workflowRunsSearchLimit),
+		})
+	}
 	return data.Frames{frame}
 }
 

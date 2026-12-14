@@ -12,7 +12,12 @@ import (
 	"github.com/grafana/github-datasource/pkg/models"
 )
 
-const workflowJobStepsRunLimit = 50
+const (
+	workflowJobStepsRunLimit = 50
+	// workflowJobStepsRequestLimit bounds the job pages fetched by one query,
+	// because every run costs at least one request and large matrices cost more.
+	workflowJobStepsRequestLimit = 100
+)
 
 type workflowJob struct {
 	run *googlegithub.WorkflowRun
@@ -62,15 +67,23 @@ func (jobs workflowJobSteps) Frames() data.Frames {
 type workflowJobStepsResult struct {
 	jobs      workflowJobSteps
 	truncated bool
+	// jobsIncomplete is set when the job request budget ran out.
+	jobsIncomplete bool
 }
 
 func (r workflowJobStepsResult) Frames() data.Frames {
 	frames := r.jobs.Frames()
 	if r.truncated {
-		frames[0].Meta.Notices = []data.Notice{{
+		frames[0].AppendNotices(data.Notice{
 			Severity: data.NoticeSeverityWarning,
 			Text:     fmt.Sprintf("Showing job steps for the %d most recent matching workflow runs. Narrow the time range or set a branch or workflow filter.", workflowJobStepsRunLimit),
-		}}
+		})
+	}
+	if r.jobsIncomplete {
+		frames[0].AppendNotices(data.Notice{
+			Severity: data.NoticeSeverityWarning,
+			Text:     fmt.Sprintf("Results are incomplete: the query reached its limit of %d job requests. Narrow the time range or set a branch or workflow filter.", workflowJobStepsRequestLimit),
+		})
 	}
 	return frames
 }
@@ -94,11 +107,17 @@ func getWorkflowJobSteps(ctx context.Context, client models.Client, owner, repo,
 	if len(runs) > workflowJobStepsRunLimit {
 		runs = runs[:workflowJobStepsRunLimit]
 	}
+	requests := 0
 	for _, run := range runs {
 		if run == nil || run.GetID() == 0 {
 			continue
 		}
 		for page := 1; page != 0; {
+			if requests == workflowJobStepsRequestLimit {
+				result.jobsIncomplete = true
+				return result, nil
+			}
+			requests++
 			jobs, next, err := client.ListWorkflowJobs(ctx, owner, repo, run, googlegithub.ListOptions{Page: page, PerPage: 100})
 			if err != nil {
 				return workflowJobStepsResult{}, fmt.Errorf("listing jobs for workflow run %d: %w", run.GetID(), err)

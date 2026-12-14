@@ -20,6 +20,7 @@ type jobStepsTestClient struct {
 	runs     []*googlegithub.WorkflowRun
 	calls    []int
 	jobsErr  error
+	pages    int // job pages per run; 0 means 2
 	runCalls []googlegithub.ListOptions
 	total    int
 }
@@ -34,9 +35,13 @@ func (c *jobStepsTestClient) ListWorkflowJobs(_ context.Context, _, _ string, ru
 	if c.jobsErr != nil {
 		return nil, 0, c.jobsErr
 	}
+	pages := c.pages
+	if pages == 0 {
+		pages = 2
+	}
 	next := 0
-	if opts.Page == 1 {
-		next = 2
+	if opts.Page < pages {
+		next = opts.Page + 1
 	}
 	job := &googlegithub.WorkflowJob{Steps: []*googlegithub.TaskStep{{Name: googlegithub.Ptr(fmt.Sprint(run.GetID()))}}}
 	return []*googlegithub.WorkflowJob{job}, next, nil
@@ -55,6 +60,16 @@ func TestGetWorkflowJobSteps(t *testing.T) {
 		require.Equal(t, []googlegithub.ListOptions{{Page: 1, PerPage: 50}}, client.runCalls)
 		require.Len(t, frame.Meta.Notices, 1)
 		require.Equal(t, data.NoticeSeverityWarning, frame.Meta.Notices[0].Severity)
+	})
+	t.Run("stops at the job request budget and warns", func(t *testing.T) {
+		client := &jobStepsTestClient{pages: workflowJobStepsRequestLimit + 1, runs: []*googlegithub.WorkflowRun{{ID: googlegithub.Ptr(int64(12))}}}
+		result, err := getWorkflowJobSteps(t.Context(), client, "owner", "repo", "", "", backend.TimeRange{})
+		require.NoError(t, err)
+		require.Len(t, client.calls, workflowJobStepsRequestLimit)
+		frame := result.Frames()[0]
+		require.Equal(t, workflowJobStepsRequestLimit, frame.Rows())
+		require.Len(t, frame.Meta.Notices, 1)
+		require.Contains(t, frame.Meta.Notices[0].Text, "incomplete")
 	})
 	t.Run("job pagination", func(t *testing.T) {
 		client := &jobStepsTestClient{runs: []*googlegithub.WorkflowRun{{ID: googlegithub.Ptr(int64(12))}}}
