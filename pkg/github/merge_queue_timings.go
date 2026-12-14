@@ -25,8 +25,13 @@ type mergeQueueTimeline struct {
 	PageInfo models.PageInfo
 }
 
-// mergeQueueSearchLimit is the most results GitHub search returns for one query.
-const mergeQueueSearchLimit = 1000
+const (
+	// mergeQueueSearchLimit is the most results GitHub search returns for one query.
+	mergeQueueSearchLimit = 1000
+	// mergeQueueRequestLimit bounds the GraphQL requests made by one query: 20 search
+	// pages cover the search limit, leaving the rest for long pull request timelines.
+	mergeQueueRequestLimit = 60
+)
 
 type mergeQueueSearch struct {
 	Search struct {
@@ -64,6 +69,8 @@ type mergeQueueTimings struct {
 	attempts   []mergeQueueAttempt
 	// truncated is set when more pull requests matched than search can return.
 	truncated bool
+	// budgetExhausted is set when the query stopped at its request limit.
+	budgetExhausted bool
 }
 
 func (m mergeQueueTimings) Frames() data.Frames {
@@ -92,6 +99,12 @@ func (m mergeQueueTimings) Frames() data.Frames {
 			Text:     fmt.Sprintf("Results are incomplete: GitHub search returns at most %d pull requests. Narrow the time range.", mergeQueueSearchLimit),
 		})
 	}
+	if m.budgetExhausted {
+		frame.AppendNotices(data.Notice{
+			Severity: data.NoticeSeverityWarning,
+			Text:     fmt.Sprintf("Results are incomplete: the query reached its limit of %d GitHub requests. Narrow the time range.", mergeQueueRequestLimit),
+		})
+	}
 	return data.Frames{frame}
 }
 
@@ -99,24 +112,45 @@ type mergeQueueQuerier interface {
 	Query(context.Context, any, map[string]any) error
 }
 
-// GetMergeQueueTimings finds PRs updated in the time range and reconstructs their queue attempts from timeline events.
+// GetMergeQueueTimings returns the queue attempts that were enqueued in the time range.
+// On error it also returns the attempts gathered from fully read pull requests.
 func GetMergeQueueTimings(ctx context.Context, client mergeQueueQuerier, owner, repo string, from, to time.Time) (mergeQueueTimings, error) {
 	result := mergeQueueTimings{repository: owner + "/" + repo}
 	if strings.TrimSpace(owner) == "" || strings.TrimSpace(repo) == "" || from.IsZero() || to.Before(from) {
 		return result, nil
 	}
 
-	search := fmt.Sprintf("is:pr repo:%s updated:%s..%s", result.repository, from.UTC().Format(time.RFC3339), to.UTC().Format(time.RFC3339))
+	// A pull request enqueued in the range was created before its end and updated after
+	// its start. The least recently updated go first, so that the search limit drops the
+	// pull requests furthest from the range.
+	search := fmt.Sprintf("is:pr repo:%s updated:>=%s created:<=%s sort:updated-asc", result.repository, from.UTC().Format(time.RFC3339), to.UTC().Format(time.RFC3339))
 	variables := map[string]any{"query": githubv4.String(search), "searchCursor": (*githubv4.String)(nil)}
+	requests := 0
+	query := func(q any, variables map[string]any) (bool, error) {
+		if requests == mergeQueueRequestLimit {
+			result.budgetExhausted = true
+			return false, nil
+		}
+		requests++
+		return true, client.Query(ctx, q, variables)
+	}
+
 	for {
 		var page mergeQueueSearch
-		if err := client.Query(ctx, &page, variables); err != nil {
+		ok, err := query(&page, variables)
+		if err != nil {
 			return result, fmt.Errorf("searching for pull requests in %s: %w", result.repository, err)
+		}
+		if !ok {
+			return result, nil
 		}
 		result.truncated = page.Search.IssueCount > mergeQueueSearchLimit
 		for _, node := range page.Search.Nodes {
 			pr := node.PullRequest
 			timeline := pr.Timeline
+			// Attempts are only added once the whole timeline is read, so that a partial
+			// result never shows a finished attempt as still queued.
+			var attempts []mergeQueueAttempt
 			// Keep the pending enqueue across timeline pages, but never across PRs.
 			pending := -1
 			for {
@@ -124,12 +158,12 @@ func GetMergeQueueTimings(ctx context.Context, client mergeQueueQuerier, owner, 
 					switch event.Type {
 					case "AddedToMergeQueueEvent":
 						if !event.Added.CreatedAt.IsZero() {
-							pending = len(result.attempts)
-							result.attempts = append(result.attempts, mergeQueueAttempt{Number: pr.Number, URL: pr.URL, EnqueuedAt: event.Added.CreatedAt.Time})
+							pending = len(attempts)
+							attempts = append(attempts, mergeQueueAttempt{Number: pr.Number, URL: pr.URL, EnqueuedAt: event.Added.CreatedAt.Time})
 						}
 					case "RemovedFromMergeQueueEvent":
-						if pending >= 0 && !event.Removed.CreatedAt.Before(result.attempts[pending].EnqueuedAt) {
-							attempt := &result.attempts[pending]
+						if pending >= 0 && !event.Removed.CreatedAt.Before(attempts[pending].EnqueuedAt) {
+							attempt := &attempts[pending]
 							attempt.ExitedAt = &event.Removed.CreatedAt.Time
 							attempt.ExitReason = event.Removed.Reason
 							pending = -1
@@ -140,10 +174,19 @@ func GetMergeQueueTimings(ctx context.Context, client mergeQueueQuerier, owner, 
 					break
 				}
 				var next mergeQueueTimelinePage
-				if err := client.Query(ctx, &next, map[string]any{"id": pr.ID, "timelineCursor": &timeline.PageInfo.EndCursor}); err != nil {
+				ok, err := query(&next, map[string]any{"id": pr.ID, "timelineCursor": &timeline.PageInfo.EndCursor})
+				if err != nil {
 					return result, fmt.Errorf("reading merge queue timeline for %s#%d: %w", result.repository, pr.Number, err)
 				}
+				if !ok {
+					return result, nil
+				}
 				timeline = next.Node.PullRequest.Timeline
+			}
+			for _, attempt := range attempts {
+				if !attempt.EnqueuedAt.Before(from) && !attempt.EnqueuedAt.After(to) {
+					result.attempts = append(result.attempts, attempt)
+				}
 			}
 		}
 		if !page.Search.PageInfo.HasNextPage {

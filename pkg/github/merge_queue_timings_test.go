@@ -1,13 +1,16 @@
 package github
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/grafana/github-datasource/pkg/dfutil"
 	"github.com/shurcooL/githubv4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,7 +34,7 @@ func TestGetMergeQueueTimings(t *testing.T) {
 		switch {
 		case request.Variables["query"] != nil && request.Variables["searchCursor"] == nil:
 			requests <- "first search page"
-			assert.Equal(t, "is:pr repo:github/docs updated:2026-11-17T00:00:00Z..2026-11-18T00:00:00Z", request.Variables["query"])
+			assert.Equal(t, "is:pr repo:github/docs updated:>=2026-11-17T00:00:00Z created:<=2026-11-18T00:00:00Z sort:updated-asc", request.Variables["query"])
 			assert.Contains(t, request.Query, "ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT")
 			fmt.Fprint(w, `{"data":{"search":{"nodes":[{"id":"PR_1","number":1,"url":"https://github.com/github/docs/pull/1","timelineItems":{"nodes":[{"__typename":"AddedToMergeQueueEvent","createdAt":"2026-11-17T08:00:00Z"}],"pageInfo":{"hasNextPage":true,"endCursor":"more-events"}}}],"pageInfo":{"hasNextPage":true,"endCursor":"more-prs"}}}}`)
 		case request.Variables["timelineCursor"] == "more-events":
@@ -87,4 +90,59 @@ func TestGetMergeQueueTimingsWarnsPastSearchLimit(t *testing.T) {
 	notices := result.Frames()[0].Meta.Notices
 	require.Len(t, notices, 1)
 	assert.Contains(t, notices[0].Text, "incomplete")
+}
+
+type mergeQueueFunc func(q any, variables map[string]any) error
+
+func (f mergeQueueFunc) Query(_ context.Context, q any, variables map[string]any) error {
+	return f(q, variables)
+}
+
+func TestGetMergeQueueTimingsFiltersByEnqueueTime(t *testing.T) {
+	from := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	to := from.Add(time.Hour)
+	client := mergeQueueFunc(func(q any, _ map[string]any) error {
+		return json.Unmarshal([]byte(`{"Search":{"Nodes":[{"PullRequest":{"Number":1,"Timeline":{"Nodes":[
+			{"Type":"AddedToMergeQueueEvent","Added":{"CreatedAt":"2026-11-16T23:59:59Z"}},
+			{"Type":"AddedToMergeQueueEvent","Added":{"CreatedAt":"2026-11-17T00:00:00Z"}},
+			{"Type":"AddedToMergeQueueEvent","Added":{"CreatedAt":"2026-11-17T01:00:00Z"}},
+			{"Type":"AddedToMergeQueueEvent","Added":{"CreatedAt":"2026-11-17T01:00:01Z"}}]}}}]}}`), q)
+	})
+	result, err := GetMergeQueueTimings(t.Context(), client, "o", "r", from, to)
+	require.NoError(t, err)
+	require.Len(t, result.attempts, 2)
+	assert.Equal(t, from, result.attempts[0].EnqueuedAt)
+	assert.Equal(t, to, result.attempts[1].EnqueuedAt)
+}
+
+// endlessMergeQueue always has another search page, and fails from request failAt onwards.
+func endlessMergeQueue(calls *int, failAt int) mergeQueueFunc {
+	return func(q any, _ map[string]any) error {
+		*calls++
+		if *calls == failAt {
+			return errors.New("rate limited")
+		}
+		return json.Unmarshal([]byte(`{"Search":{"PageInfo":{"HasNextPage":true,"EndCursor":"next"},"Nodes":[{"PullRequest":{"Number":1,"Timeline":{"Nodes":[
+			{"Type":"AddedToMergeQueueEvent","Added":{"CreatedAt":"2026-11-17T00:00:00Z"}}]}}}]}}`), q)
+	}
+}
+
+func TestGetMergeQueueTimingsStopsAtRequestLimit(t *testing.T) {
+	from := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	calls := 0
+	result, err := GetMergeQueueTimings(t.Context(), endlessMergeQueue(&calls, 0), "o", "r", from, from.Add(time.Hour))
+	require.NoError(t, err)
+	assert.Equal(t, mergeQueueRequestLimit, calls)
+	require.Len(t, result.Frames()[0].Meta.Notices, 1)
+}
+
+func TestGetMergeQueueTimingsKeepsRowsGatheredBeforeAnError(t *testing.T) {
+	from := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	calls := 0
+	result, err := GetMergeQueueTimings(t.Context(), endlessMergeQueue(&calls, 3), "o", "r", from, from.Add(time.Hour))
+	require.ErrorContains(t, err, "rate limited")
+	response := dfutil.PartialFrameResponse(result, err)
+	require.Error(t, response.Error)
+	require.Len(t, response.Frames, 1)
+	assert.Equal(t, 2, response.Frames[0].Rows())
 }

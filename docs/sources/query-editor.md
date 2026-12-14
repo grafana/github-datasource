@@ -453,7 +453,9 @@ Show all labels for the `grafana/grafana` repository:
 
 Measure how long pull requests spend in GitHub's merge queue. Select **Merge Queue Timings** and set **Owner** and **Repository**. The query reads queue entry and removal events from each pull request's [GitHub timeline](https://docs.github.com/en/graphql/reference/pulls), rather than using workflow run or check run timestamps.
 
-The Grafana time range selects pull requests by their **last updated** timestamp. For each matching pull request, the query returns its full queue history, including attempts outside the selected range. A subsequent update can move a pull request out of a historical selection. GitHub search returns up to 1,000 matching pull requests. The query shows a warning when more match, so use a narrower range for busy repositories.
+The Grafana time range selects queue attempts by their **enqueue** time. An attempt that started before the range is not returned, even if it finished inside it.
+
+To find those attempts, the query searches pull requests created before the end of the range and updated since its start. GitHub search returns up to 1,000 pull requests and the query makes at most 60 GitHub requests, so a range that starts long ago on a busy repository can be incomplete. The query shows a warning when this happens. If a request fails partway, for example because of a rate limit, the panel shows the error together with the attempts already read.
 
 #### Response
 

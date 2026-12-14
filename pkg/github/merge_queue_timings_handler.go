@@ -15,7 +15,7 @@ func (s *QueryHandler) HandleMergeQueueTimings(ctx context.Context, req *backend
 		if err := UnmarshalQuery(q.JSON, &query); err != nil {
 			return *err
 		}
-		return dfutil.FrameResponseWithError(GetMergeQueueTimings(ctx, s.Datasource.client, query.Owner, query.Repository, q.TimeRange.From, q.TimeRange.To))
+		return dfutil.PartialFrameResponse(GetMergeQueueTimings(ctx, s.Datasource.client, query.Owner, query.Repository, q.TimeRange.From, q.TimeRange.To))
 	})
 	return &backend.QueryDataResponse{Responses: responses}, nil
 }
