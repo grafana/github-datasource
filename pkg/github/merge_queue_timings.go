@@ -112,6 +112,15 @@ type mergeQueueQuerier interface {
 	Query(context.Context, any, map[string]any) error
 }
 
+// mergeQueueSort picks which pull requests survive the search limit: the newest for a
+// range ending about now, otherwise those updated soonest after a historical range.
+func mergeQueueSort(to, now time.Time) string {
+	if now.Sub(to) < 24*time.Hour {
+		return "updated-desc"
+	}
+	return "updated-asc"
+}
+
 // GetMergeQueueTimings returns the queue attempts that were enqueued in the time range.
 // On error it also returns the attempts gathered from fully read pull requests.
 func GetMergeQueueTimings(ctx context.Context, client mergeQueueQuerier, owner, repo string, from, to time.Time) (mergeQueueTimings, error) {
@@ -121,9 +130,8 @@ func GetMergeQueueTimings(ctx context.Context, client mergeQueueQuerier, owner, 
 	}
 
 	// A pull request enqueued in the range was created before its end and updated after
-	// its start. The least recently updated go first, so that the search limit drops the
-	// pull requests furthest from the range.
-	search := fmt.Sprintf("is:pr repo:%s updated:>=%s created:<=%s sort:updated-asc", result.repository, from.UTC().Format(time.RFC3339), to.UTC().Format(time.RFC3339))
+	// its start.
+	search := fmt.Sprintf("is:pr repo:%s updated:>=%s created:<=%s sort:%s", result.repository, from.UTC().Format(time.RFC3339), to.UTC().Format(time.RFC3339), mergeQueueSort(to, time.Now()))
 	variables := map[string]any{"query": githubv4.String(search), "searchCursor": (*githubv4.String)(nil)}
 	requests := 0
 	query := func(q any, variables map[string]any) (bool, error) {

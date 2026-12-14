@@ -146,3 +146,9 @@ func TestGetMergeQueueTimingsKeepsRowsGatheredBeforeAnError(t *testing.T) {
 	require.Len(t, response.Frames, 1)
 	assert.Equal(t, 2, response.Frames[0].Rows())
 }
+
+func TestMergeQueueSort(t *testing.T) {
+	now := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, "updated-desc", mergeQueueSort(now, now))
+	assert.Equal(t, "updated-asc", mergeQueueSort(now.Add(-48*time.Hour), now))
+}
