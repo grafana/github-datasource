@@ -36,7 +36,7 @@ const (
 type mergeQueueSearch struct {
 	Search struct {
 		IssueCount int
-		Nodes []struct {
+		Nodes      []struct {
 			PullRequest struct {
 				ID       githubv4.ID
 				Number   int64
