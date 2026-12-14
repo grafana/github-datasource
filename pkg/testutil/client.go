@@ -67,6 +67,14 @@ func (c *TestClient) GetWorkflowRuns(ctx context.Context, owner, repo, workflow 
 	panic("unimplemented")
 }
 
+func (c *TestClient) ListWorkflowRunsPage(context.Context, string, string, string, string, backend.TimeRange, googlegithub.ListOptions) (*googlegithub.WorkflowRuns, *googlegithub.Response, error) {
+	panic("unimplemented")
+}
+
+func (c *TestClient) ListWorkflowJobs(context.Context, string, string, *googlegithub.WorkflowRun, googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, error) {
+	panic("unimplemented")
+}
+
 // ListAlertsForRepo is not implemented because it is not being used in tests at the moment.
 func (c *TestClient) ListAlertsForRepo(ctx context.Context, owner, repo string, opts *googlegithub.AlertListOptions) ([]*googlegithub.Alert, *googlegithub.Response, error) {
 	panic("unimplemented")

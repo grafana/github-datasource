@@ -19,6 +19,7 @@ type prFilePage struct {
 
 // commitFilesMockClient satisfies models.Client for commit file tests
 type commitFilesMockClient struct {
+	models.Client
 	commitFiles   []*googlegithub.CommitFile
 	prFilePages   []prFilePage
 	prPageIdx     int

@@ -8,6 +8,8 @@ import (
 	googlegithub "github.com/google/go-github/v84/github"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
+
+	"github.com/grafana/github-datasource/pkg/models"
 )
 
 const workflowJobStepsRunLimit = 50
@@ -73,22 +75,23 @@ func (r workflowJobStepsResult) Frames() data.Frames {
 	return frames
 }
 
-type workflowJobStepsClient interface {
-	GetWorkflowRuns(context.Context, string, string, string, string, backend.TimeRange) ([]*googlegithub.WorkflowRun, error)
-	ListWorkflowJobs(context.Context, string, string, int64, *googlegithub.ListWorkflowJobsOptions) (*googlegithub.Jobs, *googlegithub.Response, error)
+// GetWorkflowJobSteps gets the jobs and steps for the most recent matching runs.
+func GetWorkflowJobSteps(ctx context.Context, client models.Client, opts models.WorkflowRunsOptions, timeRange backend.TimeRange) (workflowJobStepsResult, error) {
+	return getWorkflowJobSteps(ctx, client, opts.Owner, opts.Repository, opts.Workflow, opts.Branch, timeRange)
 }
 
-func getWorkflowJobSteps(ctx context.Context, client workflowJobStepsClient, owner, repo, workflow, branch string, timeRange backend.TimeRange) (workflowJobStepsResult, error) {
+func getWorkflowJobSteps(ctx context.Context, client models.Client, owner, repo, workflow, branch string, timeRange backend.TimeRange) (workflowJobStepsResult, error) {
 	var result workflowJobStepsResult
 	if owner == "" || repo == "" {
 		return result, nil
 	}
-	runs, err := client.GetWorkflowRuns(ctx, owner, repo, workflow, branch, timeRange)
+	page, response, err := client.ListWorkflowRunsPage(ctx, owner, repo, workflow, branch, timeRange, googlegithub.ListOptions{Page: 1, PerPage: workflowJobStepsRunLimit})
 	if err != nil {
-		return result, err
+		return result, fmt.Errorf("listing workflow runs for job steps: %w", err)
 	}
+	runs := page.WorkflowRuns
+	result.truncated = page.GetTotalCount() > workflowJobStepsRunLimit || response.NextPage != 0 || len(runs) > workflowJobStepsRunLimit
 	if len(runs) > workflowJobStepsRunLimit {
-		result.truncated = true
 		runs = runs[:workflowJobStepsRunLimit]
 	}
 	for _, run := range runs {
@@ -96,19 +99,16 @@ func getWorkflowJobSteps(ctx context.Context, client workflowJobStepsClient, own
 			continue
 		}
 		for page := 1; page != 0; {
-			jobs, response, err := client.ListWorkflowJobs(ctx, owner, repo, run.GetID(), &googlegithub.ListWorkflowJobsOptions{
-				Filter:      "latest",
-				ListOptions: googlegithub.ListOptions{Page: page, PerPage: 100},
-			})
+			jobs, next, err := client.ListWorkflowJobs(ctx, owner, repo, run, googlegithub.ListOptions{Page: page, PerPage: 100})
 			if err != nil {
 				return workflowJobStepsResult{}, fmt.Errorf("listing jobs for workflow run %d: %w", run.GetID(), err)
 			}
-			for _, job := range jobs.Jobs {
+			for _, job := range jobs {
 				if job != nil {
 					result.jobs = append(result.jobs, workflowJob{run: run, job: job})
 				}
 			}
-			page = response.NextPage
+			page = next
 		}
 	}
 	return result, nil

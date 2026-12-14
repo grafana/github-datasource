@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bradleyfalzon/ghinstallation/v2"
@@ -24,9 +25,11 @@ import (
 
 // Client is a wrapper of GitHub clients that can access the GraphQL and rest API.
 type Client struct {
-	restClient    *googlegithub.Client
-	graphqlClient *githubv4.Client
-	authType      models.AuthType
+	restClient     *googlegithub.Client
+	graphqlClient  *githubv4.Client
+	authType       models.AuthType
+	workflowJobsMu sync.Mutex
+	workflowJobs   map[workflowJobsKey]workflowJobsPage
 }
 
 const (
@@ -408,13 +411,59 @@ func (client *Client) getWorkflowUsage(ctx context.Context, owner, repo string, 
 	return client.restClient.Actions.GetWorkflowUsageByFileName(ctx, owner, repo, workflow)
 }
 
-// ListWorkflowJobs lists a page of jobs and their steps for an Actions run.
-func (client *Client) ListWorkflowJobs(ctx context.Context, owner, repo string, id int64, opts *googlegithub.ListWorkflowJobsOptions) (*googlegithub.Jobs, *googlegithub.Response, error) {
-	jobs, response, err := client.restClient.Actions.ListWorkflowJobs(ctx, owner, repo, id, opts)
-	if err != nil {
-		return nil, response, addErrorSourceToError(err, response)
+type workflowJobsKey struct {
+	owner, repo   string
+	run, attempt  int64
+	page, perPage int
+}
+
+type workflowJobsPage struct {
+	jobs []*googlegithub.WorkflowJob
+	next int
+}
+
+// ListWorkflowJobs returns a page for the observed run attempt. Only completed,
+// explicitly identified attempts are cached, per authenticated data source client.
+func (client *Client) ListWorkflowJobs(ctx context.Context, owner, repo string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, error) {
+	id, attempt := run.GetID(), int64(run.GetRunAttempt())
+	key := workflowJobsKey{strings.ToLower(owner), strings.ToLower(repo), id, attempt, opts.Page, opts.PerPage}
+	cacheable := attempt > 0 && run.GetStatus() == runStatusCompleted
+	if cacheable {
+		client.workflowJobsMu.Lock()
+		cached, found := client.workflowJobs[key]
+		client.workflowJobsMu.Unlock()
+		if found {
+			return cached.jobs, cached.next, nil
+		}
 	}
-	return jobs, response, nil
+	var jobs *googlegithub.Jobs
+	var response *googlegithub.Response
+	var err error
+	if attempt > 0 {
+		jobs, response, err = client.restClient.Actions.ListWorkflowJobsAttempt(ctx, owner, repo, id, attempt, &opts)
+	} else {
+		jobs, response, err = client.restClient.Actions.ListWorkflowJobs(ctx, owner, repo, id, &googlegithub.ListWorkflowJobsOptions{Filter: "latest", ListOptions: opts})
+	}
+	if err != nil {
+		return nil, 0, addErrorSourceToError(err, response)
+	}
+	if cacheable {
+		client.workflowJobsMu.Lock()
+		if client.workflowJobs == nil {
+			client.workflowJobs = make(map[workflowJobsKey]workflowJobsPage)
+		}
+		// Keep memory bounded even when many dashboards query disjoint ranges.
+		const maxCachedJobPages = 512
+		if _, exists := client.workflowJobs[key]; !exists && len(client.workflowJobs) >= maxCachedJobPages {
+			for old := range client.workflowJobs {
+				delete(client.workflowJobs, old)
+				break
+			}
+		}
+		client.workflowJobs[key] = workflowJobsPage{jobs.Jobs, response.NextPage}
+		client.workflowJobsMu.Unlock()
+	}
+	return jobs.Jobs, response.NextPage, nil
 }
 
 func (client *Client) GetWorkflowRuns(ctx context.Context, owner, repo, workflow string, branch string, timeRange backend.TimeRange) ([]*googlegithub.WorkflowRun, error) {
@@ -436,6 +485,15 @@ func (client *Client) GetWorkflowRuns(ctx context.Context, owner, repo, workflow
 }
 
 func (client *Client) getWorkflowRuns(ctx context.Context, owner, repo, workflow string, branch string, timeRange backend.TimeRange, page int) ([]*googlegithub.WorkflowRun, int, error) {
+	runs, response, err := client.ListWorkflowRunsPage(ctx, owner, repo, workflow, branch, timeRange, googlegithub.ListOptions{Page: page, PerPage: 100})
+	if err != nil {
+		return nil, 0, err
+	}
+	return runs.WorkflowRuns, response.NextPage, nil
+}
+
+// ListWorkflowRunsPage fetches just the requested page, preserving the API's total and next page.
+func (client *Client) ListWorkflowRunsPage(ctx context.Context, owner, repo, workflow, branch string, timeRange backend.TimeRange, page googlegithub.ListOptions) (*googlegithub.WorkflowRuns, *googlegithub.Response, error) {
 	workflow = strings.TrimSpace(workflow)
 	workflowID, _ := strconv.ParseInt(workflow, 10, 64)
 
@@ -450,7 +508,7 @@ func (client *Client) getWorkflowRuns(ctx context.Context, owner, repo, workflow
 
 	opts := &googlegithub.ListWorkflowRunsOptions{
 		Created:     created,
-		ListOptions: googlegithub.ListOptions{Page: page, PerPage: 100},
+		ListOptions: page,
 		Branch:      branch,
 	}
 	switch {
@@ -465,10 +523,10 @@ func (client *Client) getWorkflowRuns(ctx context.Context, owner, repo, workflow
 	if err != nil {
 		// If the workflow is not found, return a specific error.
 		if workflow != "" && response != nil && response.StatusCode == http.StatusNotFound {
-			return nil, 0, backend.DownstreamError(errWorkflowNotFound)
+			return nil, response, backend.DownstreamError(errWorkflowNotFound)
 		}
-		return nil, 0, addErrorSourceToError(fmt.Errorf("fetching workflow runs: %w", err), response)
+		return nil, response, addErrorSourceToError(err, response)
 	}
 
-	return runs.WorkflowRuns, response.NextPage, nil
+	return runs, response, nil
 }

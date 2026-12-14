@@ -2,4 +2,4 @@
 'grafana-github-datasource': minor
 ---
 
-Query workflow runs across a repository without selecting a workflow, and analyze individual GitHub Actions job step durations.
+Saved **Workflow Runs** queries with a blank **Workflow** field previously failed. They now return all runs across the repository that match the query's filters. Use the new **Workflow Job Steps** query to analyze individual GitHub Actions job step durations.

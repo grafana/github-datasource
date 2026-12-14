@@ -63,7 +63,7 @@ func (s *QueryHandler) HandleWorkflowJobSteps(ctx context.Context, req *backend.
 		if err := UnmarshalQuery(q.JSON, &query); err != nil {
 			return *err
 		}
-		return dfutil.FrameResponseWithError(getWorkflowJobSteps(ctx, s.Datasource.client, query.Owner, query.Repository, query.Options.Workflow, query.Options.Branch, q.TimeRange))
+		return dfutil.FrameResponseWithError(s.Datasource.HandleWorkflowJobStepsQuery(ctx, &query, q))
 	})
 	return &backend.QueryDataResponse{Responses: responses}, nil
 }
