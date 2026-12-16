@@ -517,7 +517,8 @@ func (client *Client) getWorkflowRuns(ctx context.Context, owner, repo, workflow
 // also reads values such as "123w" as ID 123, so typos would match silently.
 func parseWorkflow(workflow string) (int64, error) {
 	lower := strings.ToLower(workflow)
-	if workflow == "" || strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml") {
+	isFileName := (strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml")) && !strings.ContainsAny(workflow, `/\?#`)
+	if workflow == "" || isFileName {
 		return 0, nil
 	}
 	id, err := strconv.ParseInt(workflow, 10, 64)

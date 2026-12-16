@@ -21,12 +21,12 @@ func TestListWorkflowJobsCachesCompletedAttempts(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/v3/repos/acme/widget/actions/runs/11/attempts/1/jobs":
 			w.Header().Set("Link", fmt.Sprintf("<http://%s%s?page=2>; rel=\"next\"", r.Host, r.URL.Path))
-			fmt.Fprint(w, `{"jobs":[{"id":20,"run_attempt":1}]}`)
+			_, _ = fmt.Fprint(w, `{"jobs":[{"id":20,"run_attempt":1}]}`)
 		case "/api/v3/repos/acme/widget/actions/runs/11/attempts/2/jobs":
-			fmt.Fprint(w, `{"jobs":[{"id":21,"run_attempt":2}]}`)
+			_, _ = fmt.Fprint(w, `{"jobs":[{"id":21,"run_attempt":2}]}`)
 		case "/api/v3/repos/acme/widget/actions/runs/11/jobs":
 			assert.Equal(t, "latest", r.URL.Query().Get("filter"))
-			fmt.Fprint(w, `{"jobs":[{"id":21,"run_attempt":2}]}`)
+			_, _ = fmt.Fprint(w, `{"jobs":[{"id":21,"run_attempt":2}]}`)
 		default:
 			t.Errorf("unexpected path: %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -92,9 +92,9 @@ func TestGetWorkflowRunsEndpoints(t *testing.T) {
 				switch params.Get("page") {
 				case "1":
 					w.Header().Set("Link", fmt.Sprintf("<http://%s%s?page=2>; rel=\"next\"", r.Host, r.URL.Path))
-					fmt.Fprint(w, `{"total_count":2,"workflow_runs":[{"id":11,"workflow_id":42}]}`)
+					_, _ = fmt.Fprint(w, `{"total_count":2,"workflow_runs":[{"id":11,"workflow_id":42}]}`)
 				case "2":
-					fmt.Fprint(w, `{"total_count":2,"workflow_runs":[{"id":12,"workflow_id":43}]}`)
+					_, _ = fmt.Fprint(w, `{"total_count":2,"workflow_runs":[{"id":12,"workflow_id":43}]}`)
 				default:
 					t.Errorf("unexpected page %q", params.Get("page"))
 					w.WriteHeader(http.StatusBadRequest)
@@ -119,7 +119,7 @@ func TestParseWorkflow(t *testing.T) {
 		_, err := parseWorkflow(valid)
 		assert.NoError(t, err, valid)
 	}
-	for _, invalid := range []string{"137535905w", "CI", "-1", "0"} {
+	for _, invalid := range []string{"137535905w", "CI", "-1", "0", "../x.yml", "a/b.yaml", `a\b.yml`, "x?y.yml", "x#y.yaml"} {
 		_, err := parseWorkflow(invalid)
 		assert.Error(t, err, invalid)
 	}

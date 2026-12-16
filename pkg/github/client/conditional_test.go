@@ -40,7 +40,7 @@ func TestConditionalTransportRevalidatesActionsResponses(t *testing.T) {
 		}
 		w.Header().Set("Etag", `"v1"`)
 		w.Header().Set("Link", `<x?page=2>; rel="next"`)
-		fmt.Fprint(w, "body")
+		_, _ = fmt.Fprint(w, "body")
 	}))
 	defer server.Close()
 	client := &http.Client{Transport: newConditionalTransport(nil)}
@@ -70,7 +70,7 @@ func TestConditionalTransportMergesConcurrentRequests(t *testing.T) {
 			close(started)
 		}
 		<-release
-		fmt.Fprint(w, "body")
+		_, _ = fmt.Fprint(w, "body")
 	}))
 	defer server.Close()
 	transport := newConditionalTransport(nil)
