@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/bradleyfalzon/ghinstallation/v2"
@@ -23,9 +25,12 @@ import (
 
 // Client is a wrapper of GitHub clients that can access the GraphQL and rest API.
 type Client struct {
-	restClient    *googlegithub.Client
-	graphqlClient *githubv4.Client
-	authType      models.AuthType
+	restClient     *googlegithub.Client
+	graphqlClient  *githubv4.Client
+	authType       models.AuthType
+	workflowJobsMu sync.Mutex
+	workflowJobs   map[workflowJobsKey]workflowJobsPage
+	cachedJobs     int // jobs held across all workflowJobs pages
 }
 
 const (
@@ -82,7 +87,7 @@ func createAppClient(settings models.Settings, opts httpclient.Options) (*Client
 		return nil, backend.DownstreamError(errors.New("error creating token source"))
 	}
 
-	httpClient.Transport = itr
+	httpClient.Transport = newConditionalTransport(itr)
 	if settings.GitHubURL == "" {
 		return &Client{
 			restClient:    googlegithub.NewClient(httpClient),
@@ -116,6 +121,7 @@ func createAccessTokenClient(ctx context.Context, settings models.Settings, opts
 			Source: oauth2.ReuseTokenSource(nil, src),
 		}
 	}
+	httpClient.Transport = newConditionalTransport(httpClient.Transport)
 	if settings.GitHubURL == "" {
 		return &Client{
 			restClient:    googlegithub.NewClient(httpClient),
@@ -407,6 +413,80 @@ func (client *Client) getWorkflowUsage(ctx context.Context, owner, repo string, 
 	return client.restClient.Actions.GetWorkflowUsageByFileName(ctx, owner, repo, workflow)
 }
 
+// The job cache is bounded by pages and by jobs, since a page holds up to 100 jobs.
+const (
+	maxCachedJobPages = 512
+	maxCachedJobs     = 5000
+)
+
+type workflowJobsKey struct {
+	owner, repo   string
+	run, attempt  int64
+	page, perPage int
+}
+
+type workflowJobsPage struct {
+	jobs []*googlegithub.WorkflowJob
+	next int
+}
+
+func jobsKey(owner, repo string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) workflowJobsKey {
+	return workflowJobsKey{strings.ToLower(owner), strings.ToLower(repo), run.GetID(), int64(run.GetRunAttempt()), opts.Page, opts.PerPage}
+}
+
+// CachedWorkflowJobs returns a page of a completed run attempt if it is already cached.
+func (client *Client) CachedWorkflowJobs(owner, repo string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, bool) {
+	if run.GetRunAttempt() <= 0 || run.GetStatus() != runStatusCompleted {
+		return nil, 0, false
+	}
+	client.workflowJobsMu.Lock()
+	defer client.workflowJobsMu.Unlock()
+	cached, found := client.workflowJobs[jobsKey(owner, repo, run, opts)]
+	return cached.jobs, cached.next, found
+}
+
+// ListWorkflowJobs returns a page for the observed run attempt. Only completed,
+// explicitly identified attempts are cached, per authenticated data source client.
+func (client *Client) ListWorkflowJobs(ctx context.Context, owner, repo string, run *googlegithub.WorkflowRun, opts googlegithub.ListOptions) ([]*googlegithub.WorkflowJob, int, error) {
+	if jobs, next, found := client.CachedWorkflowJobs(owner, repo, run, opts); found {
+		return jobs, next, nil
+	}
+	id, attempt := run.GetID(), int64(run.GetRunAttempt())
+	key := jobsKey(owner, repo, run, opts)
+	cacheable := attempt > 0 && run.GetStatus() == runStatusCompleted
+	var jobs *googlegithub.Jobs
+	var response *googlegithub.Response
+	var err error
+	if attempt > 0 {
+		jobs, response, err = client.restClient.Actions.ListWorkflowJobsAttempt(ctx, owner, repo, id, attempt, &opts)
+	} else {
+		jobs, response, err = client.restClient.Actions.ListWorkflowJobs(ctx, owner, repo, id, &googlegithub.ListWorkflowJobsOptions{Filter: "latest", ListOptions: opts})
+	}
+	if err != nil {
+		return nil, 0, addErrorSourceToError(err, response)
+	}
+	if cacheable {
+		client.workflowJobsMu.Lock()
+		if client.workflowJobs == nil {
+			client.workflowJobs = make(map[workflowJobsKey]workflowJobsPage)
+		}
+		// Keep memory bounded even when many dashboards query disjoint ranges.
+		client.cachedJobs -= len(client.workflowJobs[key].jobs)
+		delete(client.workflowJobs, key)
+		for old, page := range client.workflowJobs {
+			if len(client.workflowJobs) < maxCachedJobPages && client.cachedJobs+len(jobs.Jobs) <= maxCachedJobs {
+				break
+			}
+			client.cachedJobs -= len(page.jobs)
+			delete(client.workflowJobs, old)
+		}
+		client.workflowJobs[key] = workflowJobsPage{jobs.Jobs, response.NextPage}
+		client.cachedJobs += len(jobs.Jobs)
+		client.workflowJobsMu.Unlock()
+	}
+	return jobs.Jobs, response.NextPage, nil
+}
+
 func (client *Client) GetWorkflowRuns(ctx context.Context, owner, repo, workflow string, branch string, timeRange backend.TimeRange) ([]*googlegithub.WorkflowRun, error) {
 	workflowRuns := []*googlegithub.WorkflowRun{}
 
@@ -426,9 +506,35 @@ func (client *Client) GetWorkflowRuns(ctx context.Context, owner, repo, workflow
 }
 
 func (client *Client) getWorkflowRuns(ctx context.Context, owner, repo, workflow string, branch string, timeRange backend.TimeRange, page int) ([]*googlegithub.WorkflowRun, int, error) {
-	workflowID, _ := strconv.ParseInt(workflow, 10, 64)
+	runs, response, err := client.ListWorkflowRunsPage(ctx, owner, repo, workflow, branch, timeRange, googlegithub.ListOptions{Page: page, PerPage: 100})
+	if err != nil {
+		return nil, 0, err
+	}
+	return runs.WorkflowRuns, response.NextPage, nil
+}
 
-	workflowRuns := []*googlegithub.WorkflowRun{}
+// parseWorkflow accepts a blank value, a numeric ID or a workflow file name. GitHub
+// also reads values such as "123w" as ID 123, so typos would match silently.
+func parseWorkflow(workflow string) (int64, error) {
+	lower := strings.ToLower(workflow)
+	isFileName := (strings.HasSuffix(lower, ".yml") || strings.HasSuffix(lower, ".yaml")) && !strings.ContainsAny(workflow, `/\?#`)
+	if workflow == "" || isFileName {
+		return 0, nil
+	}
+	id, err := strconv.ParseInt(workflow, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, backend.DownstreamError(fmt.Errorf("invalid workflow %q: enter a workflow ID or a .yml or .yaml file name, or leave it blank", workflow))
+	}
+	return id, nil
+}
+
+// ListWorkflowRunsPage fetches just the requested page, preserving the API's total and next page.
+func (client *Client) ListWorkflowRunsPage(ctx context.Context, owner, repo, workflow, branch string, timeRange backend.TimeRange, page googlegithub.ListOptions) (*googlegithub.WorkflowRuns, *googlegithub.Response, error) {
+	workflow = strings.TrimSpace(workflow)
+	workflowID, err := parseWorkflow(workflow)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	format := time.RFC3339
 	created := fmt.Sprintf("%s..%s", timeRange.From.Format(format), timeRange.To.Format(format))
@@ -436,32 +542,29 @@ func (client *Client) getWorkflowRuns(ctx context.Context, owner, repo, workflow
 	var (
 		runs     *googlegithub.WorkflowRuns
 		response *googlegithub.Response
-		err      error
 	)
 
-	if workflowID > 0 {
-		runs, response, err = client.restClient.Actions.ListWorkflowRunsByID(ctx, owner, repo, workflowID, &googlegithub.ListWorkflowRunsOptions{
-			Created:     created,
-			ListOptions: googlegithub.ListOptions{Page: page, PerPage: 100},
-			Branch:      branch,
-		})
-	} else {
-		runs, response, err = client.restClient.Actions.ListWorkflowRunsByFileName(ctx, owner, repo, workflow, &googlegithub.ListWorkflowRunsOptions{
-			Created:     created,
-			ListOptions: googlegithub.ListOptions{Page: page, PerPage: 100},
-			Branch:      branch,
-		})
+	opts := &googlegithub.ListWorkflowRunsOptions{
+		Created:     created,
+		ListOptions: page,
+		Branch:      branch,
+	}
+	switch {
+	case workflow == "":
+		runs, response, err = client.restClient.Actions.ListRepositoryWorkflowRuns(ctx, owner, repo, opts)
+	case workflowID > 0:
+		runs, response, err = client.restClient.Actions.ListWorkflowRunsByID(ctx, owner, repo, workflowID, opts)
+	default:
+		runs, response, err = client.restClient.Actions.ListWorkflowRunsByFileName(ctx, owner, repo, workflow, opts)
 	}
 
 	if err != nil {
 		// If the workflow is not found, return a specific error.
-		if response != nil && response.StatusCode == http.StatusNotFound {
-			return nil, 0, backend.DownstreamError(errWorkflowNotFound)
+		if workflow != "" && response != nil && response.StatusCode == http.StatusNotFound {
+			return nil, response, backend.DownstreamError(errWorkflowNotFound)
 		}
-		return nil, 0, addErrorSourceToError(fmt.Errorf("fetching workflow runs: %w", err), response)
+		return nil, response, addErrorSourceToError(err, response)
 	}
 
-	workflowRuns = append(workflowRuns, runs.WorkflowRuns...)
-
-	return workflowRuns, response.NextPage, nil
+	return runs, response, nil
 }

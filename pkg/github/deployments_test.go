@@ -11,6 +11,7 @@ import (
 )
 
 type mockDeploymentsClient struct {
+	models.Client
 	mockDeployments []*googlegithub.Deployment
 	mockResponse    *googlegithub.Response
 	expectedOwner   string
