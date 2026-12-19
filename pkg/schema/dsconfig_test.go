@@ -105,6 +105,22 @@ func TestPlugin(t *testing.T) {
 						},
 					},
 				},
+				"enterpriseCloudDataResidency": {
+					ExampleProps: spec3.ExampleProps{
+						Summary:     "GitHub Enterprise Cloud with Data Residency",
+						Description: "Enterprise Cloud with Data Residency is served from subdomain.ghe.com. jsonData.enterpriseSubdomain is required when jsonData.githubPlan is 'github-enterprise-cloud-data-residency'. Only submit the replacement for subdomain.",
+						Value: map[string]any{
+							"jsonData": map[string]any{
+								"githubPlan":          "github-enterprise-cloud-data-residency",
+								"enterpriseSubdomain": "example",
+								"selectedAuthType":    string(models.AuthTypePAT),
+							},
+							"secureJsonData": map[string]any{
+								"accessToken": "REPLACE_WITH_ACCESS_TOKEN",
+							},
+						},
+					},
+				},
 			},
 		},
 	})

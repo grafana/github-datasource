@@ -2,6 +2,7 @@ package models
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -21,7 +22,8 @@ const (
 
 type Settings struct {
 	// General settings
-	GitHubURL string `json:"githubUrl,omitempty"`
+	GitHubURL           string `json:"githubUrl,omitempty"`
+	EnterpriseSubdomain string `json:"enterpriseSubdomain,omitempty"`
 	// GitHubPlan: Not used in the backend. Adding here for frontend parity
 	GitHubPlan     string `json:"githubPlan,omitempty"`
 	CachingEnabled bool   `json:"cachingEnabled,omitempty"`
@@ -77,6 +79,11 @@ func LoadSettings(settings backend.DataSourceInstanceSettings) (s Settings, err 
 	// In this case, we default to personal access token.
 	if s.AccessToken != "" && s.SelectedAuthType == "" {
 		s.SelectedAuthType = AuthTypePAT
+	}
+	// GitHubURL is unique to GitHub Enterprise Server, and EnterpriseSubdomain to GitHub Enterprise Cloud
+	// with Data Residency.
+	if s.GitHubURL != "" && s.EnterpriseSubdomain != "" {
+		return s, errors.New("only one of 'githubUrl' and 'enterpriseSubdomain' may be configured.")
 	}
 	return s, nil
 }

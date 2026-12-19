@@ -42,19 +42,24 @@ const ConfigEditor = (props: ConfigEditorProps) => {
     { label: 'Free, Pro & Team', value: 'github-basic' },
     { label: 'Enterprise Cloud', value: 'github-enterprise-cloud' },
     { label: 'Enterprise Server', value: 'github-enterprise-server' },
+    { label: 'Enterprise Cloud with Data Residency', value: 'github-enterprise-cloud-data-residency'},
   ];
 
   const [isOpen, setIsOpen] = useState(true);
 
-  // Previously we used only githubUrl property to determine if the github plan is enterprise which is incorrect way
-  // Also only on prem github enterprise will be having their own base URLs where as cloud will be having common URL and this causes confusions to the user
-  // So we are adding a new prop called githubPlan to determine if the github instance is on-prem / cloud / basic plan
-  // Also if no plan exist and no url exist, we need to fallback to github-basic
+
+  // githubPlan is used to differentiate the different types of instances GitHub offers
+  // 'github-basic' and 'github-enterprise-cloud' follow the same configuration, while
+  // 'github-enterprise-server' requires its own 'githubUrl', and
+  // 'github-enterprise-cloud-data-residency' requires an 'enterpriseSubdomain'
+  // If no plan, url, or subdomain are provided, we fallback to 'github-basic'
   // https://docs.github.com/en/get-started/using-github-docs/about-versions-of-github-docs
   const [selectedLicense, setSelectedLicense] = useState<GitHubLicenseType>(
     jsonData.githubPlan === 'github-enterprise-server' || jsonData.githubUrl
       ? 'github-enterprise-server'
-      : jsonData?.githubPlan || 'github-basic'
+      : (jsonData.githubPlan === 'github-enterprise-cloud-data-residency' || jsonData.enterpriseSubdomain
+        ? 'github-enterprise-cloud-data-residency'
+      : jsonData?.githubPlan) || 'github-basic'
   );
 
   const onSettingUpdate = (prop: string, set = true) => {
@@ -92,6 +97,7 @@ const ConfigEditor = (props: ConfigEditorProps) => {
         ...jsonData,
         githubPlan,
         githubUrl: githubPlan === 'github-enterprise-server' ? jsonData.githubUrl : '',
+        enterpriseSubdomain: githubPlan === 'github-enterprise-cloud-data-residency' ? jsonData.enterpriseSubdomain : '',
       },
     });
     setSelectedLicense(githubPlan);
@@ -227,6 +233,17 @@ const ConfigEditor = (props: ConfigEditorProps) => {
               placeholder="http(s)://HOSTNAME/"
               value={jsonData.githubUrl}
               onChange={onUpdateDatasourceJsonDataOption(props, 'githubUrl')}
+              width={WIDTH_LONG}
+            />
+          </Field>
+        )}
+
+        {selectedLicense === 'github-enterprise-cloud-data-residency' && (
+          <Field label="GitHub Enterprise Cloud with Data Residency Subdomain">
+            <Input
+              placeholder="subdomain"
+              value={jsonData.enterpriseSubdomain}
+              onChange={onUpdateDatasourceJsonDataOption(props, 'enterpriseSubdomain')}
               width={WIDTH_LONG}
             />
           </Field>
