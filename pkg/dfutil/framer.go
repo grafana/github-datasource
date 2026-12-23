@@ -31,3 +31,15 @@ func FrameResponseWithError(f Framer, err error) backend.DataResponse {
 
 	return FrameResponse(f)
 }
+
+// PartialFrameResponse is like FrameResponseWithError but keeps any rows gathered before
+// the error. The error is still reported, so alerting never treats partial data as complete.
+func PartialFrameResponse(f Framer, err error) backend.DataResponse {
+	res := FrameResponseWithError(f, err)
+	if err != nil {
+		if frames := f.Frames(); len(frames) > 0 && frames[0].Rows() > 0 {
+			res.Frames = frames
+		}
+	}
+	return res
+}
