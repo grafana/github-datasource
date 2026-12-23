@@ -36,15 +36,15 @@ func TestGetMergeQueueTimings(t *testing.T) {
 			requests <- "first search page"
 			assert.Equal(t, "is:pr repo:github/docs updated:>=2026-11-17T00:00:00Z created:<=2026-11-18T00:00:00Z sort:updated-asc", request.Variables["query"])
 			assert.Contains(t, request.Query, "ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT")
-			fmt.Fprint(w, `{"data":{"search":{"nodes":[{"id":"PR_1","number":1,"url":"https://github.com/github/docs/pull/1","timelineItems":{"nodes":[{"__typename":"AddedToMergeQueueEvent","createdAt":"2026-11-17T08:00:00Z"}],"pageInfo":{"hasNextPage":true,"endCursor":"more-events"}}}],"pageInfo":{"hasNextPage":true,"endCursor":"more-prs"}}}}`)
+			_, _ = fmt.Fprint(w, `{"data":{"search":{"nodes":[{"id":"PR_1","number":1,"url":"https://github.com/github/docs/pull/1","timelineItems":{"nodes":[{"__typename":"AddedToMergeQueueEvent","createdAt":"2026-11-17T08:00:00Z"}],"pageInfo":{"hasNextPage":true,"endCursor":"more-events"}}}],"pageInfo":{"hasNextPage":true,"endCursor":"more-prs"}}}}`)
 		case request.Variables["timelineCursor"] == "more-events":
 			requests <- "next timeline page"
 			assert.Equal(t, "PR_1", request.Variables["id"])
 			assert.Contains(t, request.Query, "$id:ID!")
-			fmt.Fprint(w, `{"data":{"node":{"timelineItems":{"nodes":[{"__typename":"RemovedFromMergeQueueEvent","createdAt":"2026-11-17T08:01:30Z","reason":"failed checks"},{"__typename":"AddedToMergeQueueEvent","createdAt":"2026-11-17T08:45:01Z"},{"__typename":"RemovedFromMergeQueueEvent","createdAt":"2026-11-17T08:50:56Z","reason":"merged"}],"pageInfo":{"hasNextPage":false}}}}}`)
+			_, _ = fmt.Fprint(w, `{"data":{"node":{"timelineItems":{"nodes":[{"__typename":"RemovedFromMergeQueueEvent","createdAt":"2026-11-17T08:01:30Z","reason":"failed checks"},{"__typename":"AddedToMergeQueueEvent","createdAt":"2026-11-17T08:45:01Z"},{"__typename":"RemovedFromMergeQueueEvent","createdAt":"2026-11-17T08:50:56Z","reason":"merged"}],"pageInfo":{"hasNextPage":false}}}}}`)
 		case request.Variables["searchCursor"] == "more-prs":
 			requests <- "next search page"
-			fmt.Fprint(w, `{"data":{"search":{"nodes":[{"id":"PR_2","number":2,"url":"https://github.com/github/docs/pull/2","timelineItems":{"nodes":[{"__typename":"AddedToMergeQueueEvent","createdAt":"2026-11-17T09:00:00Z"}],"pageInfo":{"hasNextPage":false}}},{"id":"PR_3","number":3,"url":"https://github.com/github/docs/pull/3","timelineItems":{"nodes":[],"pageInfo":{"hasNextPage":false}}}],"pageInfo":{"hasNextPage":false}}}}`)
+			_, _ = fmt.Fprint(w, `{"data":{"search":{"nodes":[{"id":"PR_2","number":2,"url":"https://github.com/github/docs/pull/2","timelineItems":{"nodes":[{"__typename":"AddedToMergeQueueEvent","createdAt":"2026-11-17T09:00:00Z"}],"pageInfo":{"hasNextPage":false}}},{"id":"PR_3","number":3,"url":"https://github.com/github/docs/pull/3","timelineItems":{"nodes":[],"pageInfo":{"hasNextPage":false}}}],"pageInfo":{"hasNextPage":false}}}}`)
 		default:
 			t.Errorf("unexpected query: %s (%v)", request.Query, request.Variables)
 			w.WriteHeader(http.StatusBadRequest)
@@ -80,7 +80,7 @@ func TestGetMergeQueueTimings(t *testing.T) {
 func TestGetMergeQueueTimingsWarnsPastSearchLimit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"data":{"search":{"issueCount":1001,"nodes":[],"pageInfo":{"hasNextPage":false}}}}`)
+		_, _ = fmt.Fprint(w, `{"data":{"search":{"issueCount":1001,"nodes":[],"pageInfo":{"hasNextPage":false}}}}`)
 	}))
 	defer server.Close()
 
