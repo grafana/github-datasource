@@ -66,8 +66,9 @@ The following table describes the GitHub-specific configuration settings.
 
 | Setting | Description |
 |---------|-------------|
-| **GitHub License Type** | Select your GitHub plan: **Free, Pro & Team**, **Enterprise Cloud**, or **Enterprise Server**. |
+| **GitHub License Type** | Select your GitHub plan: **Free, Pro & Team**, **Enterprise Cloud**, **Enterprise Server**, or **Enterprise Cloud with Data Residency**. |
 | **GitHub Enterprise Server URL** | The URL of your GitHub Enterprise Server instance. Only visible when **Enterprise Server** is selected as the GitHub license. |
+| **GitHub Enterprise Cloud with Data Residency Subdomain** | The subdomain used in a GitHub Enterprise Cloud with Data Residency instance. Only visible when **Enterprise Cloud with Data Residency** is selected as the GitHub license. |
 
 ### Private data source connect
 
@@ -234,6 +235,22 @@ datasources:
       selectedAuthType: personal-access-token
       githubPlan: github-enterprise-server
       githubUrl: https://github.example.com
+    secureJsonData:
+      accessToken: <ACCESS_TOKEN>
+```
+
+### GitHub Enterprise Cloud with Data Residency example
+
+```yaml
+apiVersion: 1
+
+datasources:
+  - name: GitHub Enterprise
+    type: grafana-github-datasource
+    jsonData:
+      selectedAuthType: personal-access-token
+      githubPlan: github-enterprise-cloud-data-residency
+      enterpriseSubdomain: foo
     secureJsonData:
       accessToken: <ACCESS_TOKEN>
 ```

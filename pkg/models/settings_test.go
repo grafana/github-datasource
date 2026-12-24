@@ -82,14 +82,14 @@ func TestLoadSettings(t *testing.T) {
 		{
 			name: "valid config should not throw error for github app type authentication",
 			jsonData: []byte(`{
-				"githubUrl" 		: 	"https://foo.com",
+				"enterpriseSubdomain" 		: 	"foo",
 				"selectedAuthType" 	: 	"github-app",
 				"appId" 			: 	"1111",
 				"installationId" 	:	"2222"
 			}`),
 			decryptedJsonData: map[string]string{"privateKey": "foo"},
 			want: models.Settings{
-				GitHubURL:           "https://foo.com",
+				EnterpriseSubdomain: "foo",
 				SelectedAuthType:    models.AuthTypeGithubApp,
 				AppId:               "1111",
 				AppIdInt64:          1111,
@@ -138,6 +138,15 @@ func TestLoadSettings(t *testing.T) {
 			}`),
 			decryptedJsonData: map[string]string{"privateKey": "foo"},
 			wantErr:           errors.New("error parsing installation id"),
+		},
+		{
+			name: "invalid config should throw error for both github URL and enterprise subdomain passed",
+			jsonData: []byte(`{
+				"githubUrl" : "https://foo.com",
+				"enterpriseSubdomain": "foo"
+			}`),
+			decryptedJsonData: map[string]string{"accessToken": "foo"},
+			wantErr:           errors.New("only one of 'githubUrl' and 'enterpriseSubdomain' may be configured."),
 		},
 	}
 	for _, tt := range tests {

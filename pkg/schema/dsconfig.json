@@ -18,7 +18,9 @@
                     "values": [
                         "github-basic",
                         "github-enterprise-cloud",
-                        "github-enterprise-server"
+                        "github-enterprise-server",
+                        "github-enterprise-cloud-data-residency"
+
                     ]
                 }
             ],
@@ -36,32 +38,46 @@
                     {
                         "label": "Enterprise Server",
                         "value": "github-enterprise-server"
+                    },
+                    {
+                        "label": "Enterprise Cloud with Data Residency",
+                        "value": "github-enterprise-cloud-data-residency"
                     }
                 ]
             },
             "storage": {
                 "type": "computed",
-                "read": "jsonData.githubPlan == 'github-enterprise-server' || jsonData.githubUrl != '' ? 'github-enterprise-server' : (jsonData.githubPlan != '' ? jsonData.githubPlan : 'github-basic')"
+                "read": "jsonData.githubPlan == 'github-enterprise-server' || jsonData.githubUrl != '' ? 'github-enterprise-server' : (jsonData.githubPlan == 'github-enterprise-cloud-data-residency' || jsonData.enterpriseSubdomain != '' ? 'github-enterprise-cloud-data-residency' : (jsonData.githubPlan != '' ? jsonData.githubPlan : 'github-basic'))"
             },
             "effects": [
                 {
                     "when": "value == 'github-basic'",
                     "set": {
                         "jsonData_githubPlan": "github-basic",
-                        "jsonData_githubUrl": ""
+                        "jsonData_githubUrl": "",
+                        "jsonData_enterpriseSubdomain": ""
                     }
                 },
                 {
                     "when": "value == 'github-enterprise-cloud'",
                     "set": {
                         "jsonData_githubPlan": "github-enterprise-cloud",
-                        "jsonData_githubUrl": ""
+                        "jsonData_githubUrl": "",
+                        "jsonData_enterpriseSubdomain": ""
                     }
                 },
                 {
                     "when": "value == 'github-enterprise-server'",
                     "set": {
-                        "jsonData_githubPlan": "github-enterprise-server"
+                        "jsonData_githubPlan": "github-enterprise-server",
+                        "jsonData_enterpriseSubdomain": ""
+                    }
+                },
+                {
+                    "when": "value == 'github-enterprise-cloud-data-residency'",
+                    "set": {
+                        "jsonData_githubPlan": "github-enterprise-cloud-data-residency",
+                        "jsonData_githubUrl": ""
                     }
                 }
             ]
@@ -77,7 +93,8 @@
                     "values": [
                         "github-basic",
                         "github-enterprise-cloud",
-                        "github-enterprise-server"
+                        "github-enterprise-server",
+                        "github-enterprise-cloud-data-residency"
                     ]
                 }
             ],
@@ -98,6 +115,19 @@
             "ui": {
                 "component": "input",
                 "placeholder": "http(s)://HOSTNAME/"
+            }
+        },
+        {
+            "id": "jsonData_enterpriseSubdomain",
+            "key": "enterpriseSubdomain",
+            "label": "GitHub Enterprise Cloud with Data Residency Subdomain",
+            "valueType": "string",
+            "target": "jsonData",
+            "dependsOn": "virtual_selectedLicense == 'github-enterprise-cloud-data-residency'",
+            "requiredWhen": "jsonData_githubPlan == 'github-enterprise-cloud-data-residency'",
+            "ui": {
+                "component": "input",
+                "placeholder": "subdomain"
             }
         },
         {
@@ -212,7 +242,8 @@
             "optional": true,
             "fieldRefs": [
                 "virtual_selectedLicense",
-                "jsonData_githubUrl"
+                "jsonData_githubUrl",
+                "jsonData_enterpriseSubdomain"
             ]
         },
         {
@@ -239,12 +270,13 @@
             "description": "GitHub App credentials"
         },
         {
-            "type": "pair",
+            "type": "group",
             "fields": [
                 "jsonData_githubPlan",
-                "jsonData_githubUrl"
+                "jsonData_githubUrl",
+                "jsonData_enterpriseSubdomain"
             ],
-            "description": "GitHub license type and the Enterprise Server base URL it enables"
+            "description": "GitHub license type and the Enterprise Server base URL or subdomain it enables"
         }
     ],
     "instructions": [
@@ -286,7 +318,7 @@
             ]
         },
         {
-            "msg": "For GitHub.com (Free, Pro & Team) and GitHub Enterprise Cloud, do NOT set jsonData.githubUrl — the backend treats any non-empty githubUrl as an on-prem Enterprise Server. Only set jsonData.githubUrl (with jsonData.githubPlan='github-enterprise-server') for an on-prem instance, e.g. {\"jsonData\":{\"githubPlan\":\"github-enterprise-server\",\"githubUrl\":\"https://github.example.com\"}}, and clear githubUrl to an empty string when switching away. Prefer omitting the trailing slash: the backend string-concatenates '/api/v3' and '/api/graphql' onto githubUrl.",
+            "msg": "For GitHub.com (Free, Pro & Team) and GitHub Enterprise Cloud, do NOT set jsonData.githubUrl or jsonData.enterpriseSubdomain — the backend treats any non-empty githubUrl as an on-prem Enterprise Server and any non-empty enterpriseSubdomain as an Enterprise Cloud with Data Residency. Only set jsonData.githubUrl (with jsonData.githubPlan='github-enterprise-server') for an on-prem instance, e.g. {\"jsonData\":{\"githubPlan\":\"github-enterprise-server\",\"githubUrl\":\"https://github.example.com\"}}, and clear githubUrl to an empty string when switching away. Prefer omitting the trailing slash: the backend string-concatenates '/api/v3' and '/api/graphql' onto githubUrl. Only set jsonData.enterpriseSubdomain (with jsonData.githubPlan='github-enterprise-cloud-data-residency') for an enterprise cloud with data residency setup, e.g. {\"jsonData\":{\"githubPlan\":\"github-enterprise-cloud-data-residency\",\"enterpriseSubdomain\":\"example\"}}, and clear enterpriseSubdomain to an empty string when switching away.",
             "tags": [
                 "llm",
                 "connection"

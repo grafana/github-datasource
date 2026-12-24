@@ -15,12 +15,18 @@
             "type": "boolean",
             "default": true
           },
+          "enterpriseSubdomain": {
+            "type": "string",
+            "x-dsconfig-depends-on": "virtual_selectedLicense == 'github-enterprise-cloud-data-residency'",
+            "x-dsconfig-required-when": "jsonData_githubPlan == 'github-enterprise-cloud-data-residency'"
+          },
           "githubPlan": {
             "type": "string",
             "enum": [
               "github-basic",
               "github-enterprise-cloud",
-              "github-enterprise-server"
+              "github-enterprise-server",
+              "github-enterprise-cloud-data-residency"
             ]
           },
           "githubUrl": {

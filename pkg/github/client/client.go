@@ -88,17 +88,22 @@ func createAppClient(settings models.Settings, opts httpclient.Options) (*Client
 	}
 
 	httpClient.Transport = newConditionalTransport(itr)
-	if settings.GitHubURL == "" {
+	if settings.GitHubURL == "" && settings.EnterpriseSubdomain == "" {
 		return &Client{
 			restClient:    googlegithub.NewClient(httpClient),
 			graphqlClient: githubv4.NewClient(httpClient),
 			authType:      models.AuthTypeGithubApp,
 		}, nil
 	}
+	if settings.GitHubURL == "" {
+		urlWithSubdomain := "https://api." + settings.EnterpriseSubdomain + ".ghe.com"
+		itr.BaseURL = urlWithSubdomain
+		return useGitHubEnterpriseCloudWithDataResidency(httpClient, urlWithSubdomain, models.AuthTypeGithubApp)
+	}
 
 	itr.BaseURL = fmt.Sprintf("%s/api/v3", settings.GitHubURL)
 
-	return useGitHubEnterprise(httpClient, settings, models.AuthTypeGithubApp)
+	return useGitHubEnterpriseServer(httpClient, settings.GitHubURL, models.AuthTypeGithubApp)
 }
 
 func createAccessTokenClient(ctx context.Context, settings models.Settings, opts httpclient.Options) (*Client, error) {
@@ -122,33 +127,58 @@ func createAccessTokenClient(ctx context.Context, settings models.Settings, opts
 		}
 	}
 	httpClient.Transport = newConditionalTransport(httpClient.Transport)
-	if settings.GitHubURL == "" {
+	if settings.GitHubURL == "" && settings.EnterpriseSubdomain == "" {
 		return &Client{
 			restClient:    googlegithub.NewClient(httpClient),
 			graphqlClient: githubv4.NewClient(httpClient),
 			authType:      models.AuthTypePAT,
 		}, nil
 	}
-
-	return useGitHubEnterprise(httpClient, settings, models.AuthTypePAT)
-}
-
-func useGitHubEnterprise(httpClient *http.Client, settings models.Settings, authType models.AuthType) (*Client, error) {
-	_, err := url.Parse(settings.GitHubURL)
-	if err != nil {
-		return nil, backend.DownstreamError(errors.New("incorrect enterprise url"))
+	if settings.GitHubURL == "" {
+		urlWithSubdomain := "https://api." + settings.EnterpriseSubdomain + ".ghe.com"
+		return useGitHubEnterpriseCloudWithDataResidency(httpClient, urlWithSubdomain, models.AuthTypePAT)
 	}
 
-	restClient, err := googlegithub.NewClient(httpClient).WithEnterpriseURLs(settings.GitHubURL, settings.GitHubURL)
+	return useGitHubEnterpriseServer(httpClient, settings.GitHubURL, models.AuthTypePAT)
+}
+
+func useGitHubEnterpriseServer(httpClient *http.Client, githubUrl string, authType models.AuthType) (*Client, error) {
+	restClient, err := useGitHubEnterprise(httpClient, githubUrl)
 	if err != nil {
-		return nil, backend.DownstreamError(errors.New("instantiating enterprise rest client"))
+		return nil, err
 	}
 
 	return &Client{
 		restClient:    restClient,
-		graphqlClient: githubv4.NewEnterpriseClient(fmt.Sprintf("%s/api/graphql", settings.GitHubURL), httpClient),
+		graphqlClient: githubv4.NewEnterpriseClient(fmt.Sprintf("%s/api/graphql", githubUrl), httpClient),
 		authType:      authType,
 	}, nil
+}
+
+func useGitHubEnterpriseCloudWithDataResidency(httpClient *http.Client, githubUrl string, authType models.AuthType) (*Client, error) {
+	restClient, err := useGitHubEnterprise(httpClient, githubUrl)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Client{
+		restClient:    restClient,
+		graphqlClient: githubv4.NewEnterpriseClient(fmt.Sprintf("%s/graphql", githubUrl), httpClient),
+		authType:      authType,
+	}, nil
+}
+
+func useGitHubEnterprise(httpClient *http.Client, githubUrl string) (*googlegithub.Client, error) {
+	_, err := url.Parse(githubUrl)
+	if err != nil {
+		return nil, backend.DownstreamError(errors.New("incorrect enterprise url"))
+	}
+
+	restClient, err := googlegithub.NewClient(httpClient).WithEnterpriseURLs(githubUrl, githubUrl)
+	if err != nil {
+		return nil, backend.DownstreamError(errors.New("instantiating enterprise rest client"))
+	}
+	return restClient, err
 }
 
 // Query sends a query to the GitHub GraphQL API.

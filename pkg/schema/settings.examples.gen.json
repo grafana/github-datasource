@@ -26,6 +26,20 @@
         }
       }
     },
+    "enterpriseCloudDataResidency": {
+      "summary": "GitHub Enterprise Cloud with Data Residency",
+      "description": "Enterprise Cloud with Data Residency is served from subdomain.ghe.com. jsonData.enterpriseSubdomain is required when jsonData.githubPlan is 'github-enterprise-cloud-data-residency'. Only submit the replacement for subdomain.",
+      "value": {
+        "jsonData": {
+          "enterpriseSubdomain": "example",
+          "githubPlan": "github-enterprise-cloud-data-residency",
+          "selectedAuthType": "personal-access-token"
+        },
+        "secureJsonData": {
+          "accessToken": "REPLACE_WITH_ACCESS_TOKEN"
+        }
+      }
+    },
     "enterpriseServer": {
       "summary": "GitHub Enterprise Server (on-prem)",
       "description": "Point the datasource at a self-hosted GitHub Enterprise Server. jsonData.githubUrl is required when jsonData.githubPlan is 'github-enterprise-server'. Omit the trailing slash: the backend concatenates '/api/v3' and '/api/graphql' onto the value.",
