@@ -23,6 +23,7 @@ export const isValid = (query: GitHubQuery): boolean => {
     query.queryType === 'Contributors' ||
     query.queryType === 'Tags' ||
     query.queryType === 'Releases' ||
+    query.queryType === 'Merge_Queue_Timings' ||
     query.queryType === 'Labels' ||
     query.queryType === 'Milestones' ||
     query.queryType === 'Vulnerabilities' ||
