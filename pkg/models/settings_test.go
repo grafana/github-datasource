@@ -149,6 +149,7 @@ func TestLoadSettings(t *testing.T) {
 			if tt.wantErr != nil {
 				require.NotNil(t, err)
 				assert.Equal(t, tt.wantErr.Error(), err.Error())
+				assert.True(t, backend.IsDownstreamError(err))
 				return
 			}
 			require.Nil(t, err)

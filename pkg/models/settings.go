@@ -2,7 +2,6 @@ package models
 
 import (
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -93,7 +92,7 @@ func rawMessageToString(r json.RawMessage, field string) string {
 func stringToInt64(v string, m string) (out int64, err error) {
 	out, err = strconv.ParseInt(v, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("error parsing %s", m)
+		return 0, backend.DownstreamErrorf("error parsing %s", m)
 	}
 	return out, nil
 }
