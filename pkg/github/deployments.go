@@ -90,7 +90,7 @@ func GetAllDeployments(ctx context.Context, client models.Client, opts models.Li
 		listOpts.Page = page
 		deploymentsPage, resp, err := client.ListDeployments(ctx, opts.Owner, opts.Repository, listOpts)
 		if err != nil {
-			return nil, fmt.Errorf("listing deployments: opts=%+v: %v", opts, err)
+			return nil, fmt.Errorf("listing deployments: opts=%+v: %w", opts, err)
 		}
 
 		deployments = append(deployments, deploymentsPage...)
