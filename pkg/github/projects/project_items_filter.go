@@ -61,7 +61,7 @@ func match(v1 string, v2 any, op string) bool {
 func equals(v1 string, v2 any) bool {
 	switch v := v2.(type) {
 	case *string:
-		return v1 == *v
+		return v != nil && v1 == *v
 	case string:
 		return v1 == v
 	case *time.Time:
@@ -77,7 +77,7 @@ func equals(v1 string, v2 any) bool {
 func greaterThan(v1 string, v2 any) bool {
 	switch v := v2.(type) {
 	case *string:
-		return v1 > *v
+		return v != nil && v1 > *v
 	case string:
 		return v1 > v
 	case *time.Time:
@@ -93,7 +93,7 @@ func greaterThan(v1 string, v2 any) bool {
 func lessThan(v1 string, v2 any) bool {
 	switch v := v2.(type) {
 	case *string:
-		return v1 < *v
+		return v != nil && v1 < *v
 	case string:
 		return v1 < v
 	case *time.Time:
@@ -109,7 +109,7 @@ func lessThan(v1 string, v2 any) bool {
 func contains(v1 string, v2 any) bool {
 	switch v := v2.(type) {
 	case *string:
-		return strings.Contains(*v, v1)
+		return v != nil && strings.Contains(*v, v1)
 	case string:
 		return strings.Contains(v, v1)
 	}

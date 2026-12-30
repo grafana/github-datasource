@@ -46,3 +46,21 @@ func TestAndFiltersShouldMatchAll(t *testing.T) {
 	match := filter(values, []models.Filter{filter1, filter2})
 	assert.False(t, match)
 }
+
+func TestNilStringFilter(t *testing.T) {
+	var milestone *string
+	values := map[string]any{"Milestone": milestone}
+	for _, op := range []string{"=", ">", "<", ">=", "<=", "~"} {
+		match := filter(values, []models.Filter{{Key: "Milestone", Value: "v1", OP: op}})
+		assert.False(t, match, "op %s", op)
+	}
+	assert.True(t, filter(values, []models.Filter{{Key: "Milestone", Value: "v1", OP: "!="}}))
+}
+
+func TestProjectItemsFramesWithNilMilestoneFilter(t *testing.T) {
+	p := ProjectItemsWithFields{
+		Items:   []ProjectItem{{ID: "1"}},
+		Filters: []models.Filter{{Key: "Milestone", OP: "=", Value: "v1"}},
+	}
+	assert.NotPanics(t, func() { p.Frames() })
+}
