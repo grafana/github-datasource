@@ -22,6 +22,14 @@ const CacheDuration = time.Minute * 5
 // CacheCleanupInterval is the interval at which the internal cache is cleaned / garbage collected
 const CacheCleanupInterval = time.Minute * 10
 
+// maxCachedResponses bounds the memory held by cached query responses.
+const maxCachedResponses = 500
+
+type cachedResponse struct {
+	response  backend.DataResponse
+	expiresAt time.Time
+}
+
 // ErrNoValue is returned when a cached value is not available in the local cache
 var ErrNoValue = errors.New("no cached value was found with that key")
 
@@ -49,8 +57,9 @@ var (
 type CachedDatasource struct {
 	datasource Datasource
 
-	mu    sync.RWMutex // protects the cache map against concurrent access
-	cache map[string]CachedResult
+	mu        sync.RWMutex // protects the cache maps against concurrent access
+	cache     map[string]CachedResult
+	responses map[string]cachedResponse
 }
 
 func (c *CachedDatasource) getCache(req backend.DataQuery) (dfutil.Framer, error) {
@@ -337,9 +346,73 @@ func (c *CachedDatasource) CheckHealth(ctx context.Context, req *backend.CheckHe
 	return c.datasource.CheckHealth(ctx, req)
 }
 
-// QueryData forwards the request to the datasource and does not perform any caching
+// QueryData answers each query from the cache where it can and forwards the rest to the
+// datasource. Caching happens here because the datasource dispatches queries to its own
+// handlers, which never reach the Handle*Query wrappers above.
 func (c *CachedDatasource) QueryData(ctx context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
-	return c.datasource.QueryData(ctx, req)
+	res := backend.NewQueryDataResponse()
+	keys := map[string]string{}
+	var missed []backend.DataQuery
+	for _, q := range req.Queries {
+		key, err := getCacheKey(q)
+		if err != nil {
+			return nil, err
+		}
+		c.mu.RLock()
+		cached, found := c.responses[key]
+		c.mu.RUnlock()
+		if found && cached.expiresAt.After(time.Now()) {
+			res.Responses[q.RefID] = cached.response
+			continue
+		}
+		keys[q.RefID] = key
+		missed = append(missed, q)
+	}
+	if len(missed) == 0 {
+		return res, nil
+	}
+
+	forwarded := *req
+	forwarded.Queries = missed
+	fresh, err := c.datasource.QueryData(ctx, &forwarded)
+	if err != nil {
+		return nil, err
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for refID, response := range fresh.Responses {
+		res.Responses[refID] = response
+		if key, ok := keys[refID]; ok && cacheable(response) {
+			c.evictResponses()
+			c.responses[key] = cachedResponse{response: response, expiresAt: time.Now().Add(CacheDuration)}
+		}
+	}
+	return res, nil
+}
+
+// cacheable reports whether a response is complete. Errors and responses with notices,
+// such as truncation warnings, are fetched again on the next refresh.
+func cacheable(response backend.DataResponse) bool {
+	if response.Error != nil {
+		return false
+	}
+	for _, frame := range response.Frames {
+		if frame.Meta != nil && len(frame.Meta.Notices) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// evictResponses makes room for one more response. The caller holds c.mu.
+func (c *CachedDatasource) evictResponses() {
+	for key := range c.responses {
+		if len(c.responses) < maxCachedResponses {
+			return
+		}
+		delete(c.responses, key)
+	}
 }
 
 func getCacheKey(req backend.DataQuery) (string, error) {
@@ -376,6 +449,11 @@ func (c *CachedDatasource) Cleanup() {
 			delete(c.cache, k)
 		}
 	}
+	for k, v := range c.responses {
+		if v.expiresAt.Before(time.Now()) {
+			delete(c.responses, k)
+		}
+	}
 }
 
 func (c *CachedDatasource) startCleanup() {
@@ -392,6 +470,7 @@ func WithCaching(datasource Datasource) *CachedDatasource {
 	c := &CachedDatasource{
 		datasource: datasource,
 		cache:      map[string]CachedResult{},
+		responses:  map[string]cachedResponse{},
 	}
 
 	go c.startCleanup()
