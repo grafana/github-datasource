@@ -568,3 +568,13 @@ func (client *Client) ListWorkflowRunsPage(ctx context.Context, owner, repo, wor
 
 	return runs, response, nil
 }
+
+// ListSecurityAdvisories returns one page of repository or organization advisories.
+func (client *Client) ListSecurityAdvisories(ctx context.Context, owner, repo string, opts *googlegithub.ListRepositorySecurityAdvisoriesOptions) ([]*googlegithub.SecurityAdvisory, *googlegithub.Response, error) {
+	if repo == "" {
+		advisories, resp, err := client.restClient.SecurityAdvisories.ListRepositorySecurityAdvisoriesForOrg(ctx, owner, opts)
+		return advisories, resp, addErrorSourceToError(err, resp)
+	}
+	advisories, resp, err := client.restClient.SecurityAdvisories.ListRepositorySecurityAdvisories(ctx, owner, repo, opts)
+	return advisories, resp, addErrorSourceToError(err, resp)
+}
