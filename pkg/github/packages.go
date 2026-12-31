@@ -49,17 +49,29 @@ type QueryListPackages struct {
 	Repository struct {
 		Packages struct {
 			Nodes []struct {
+				ID          githubv4.ID
 				Name        string
 				PackageType githubv4.PackageType
 				Statistics  PackageStatistics
-				Versions    struct {
-					Nodes    []PackageVersion
-					PageInfo models.PageInfo
-				} `graphql:"versions(first: 100, after: $versionsCursor)"`
+				Versions    packageVersionConnection `graphql:"versions(first: 100, after: $versionsCursor)"`
 			}
 			PageInfo models.PageInfo
 		} `graphql:"packages(names: $names, packageType: $packageType, first: 100, after: $cursor)"`
 	} `graphql:"repository(name: $name, owner: $owner)"`
+}
+
+type packageVersionConnection struct {
+	Nodes    []PackageVersion
+	PageInfo models.PageInfo
+}
+
+// queryPackageVersionsPage reads further versions of a single package.
+type queryPackageVersionsPage struct {
+	Node struct {
+		Package struct {
+			Versions packageVersionConnection `graphql:"versions(first: 100, after: $versionsCursor)"`
+		} `graphql:"... on Package"`
+	} `graphql:"node(id: $id)"`
 }
 
 // PackageStatistics is a common object used in package versions and packages themselves
@@ -154,13 +166,14 @@ func GetAllPackages(ctx context.Context, client models.Client, opts models.ListP
 			for {
 				p[i].Versions = append(p[i].Versions, v.Versions.Nodes...)
 				if !v.Versions.PageInfo.HasNextPage {
-					variables["versionsCursor"] = (*githubv4.String)(nil)
 					break
 				}
-				variables["versionsCursor"] = v.Versions.PageInfo.EndCursor
-				if err := client.Query(ctx, q, variables); err != nil {
+
+				var next queryPackageVersionsPage
+				if err := client.Query(ctx, &next, map[string]any{"id": v.ID, "versionsCursor": v.Versions.PageInfo.EndCursor}); err != nil {
 					return nil, errors.WithStack(err)
 				}
+				v.Versions = next.Node.Package.Versions
 			}
 		}
 

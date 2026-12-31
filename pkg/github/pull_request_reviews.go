@@ -48,31 +48,43 @@ type QueryListPullRequestReviews struct {
 	Search struct {
 		Nodes []struct {
 			PullRequest struct {
+				ID         githubv4.ID
 				Number     int64
 				Title      string
 				URL        string
 				State      githubv4.PullRequestState
 				Author     Author
 				Repository Repository
-				Reviews    struct {
-					Nodes []struct {
-						Review struct {
-							CreatedAt githubv4.DateTime
-							UpdatedAt githubv4.DateTime
-							URL       string
-							Author    Author
-							State     githubv4.PullRequestReviewState
-							Comments  struct {
-								TotalCount int64
-							} `graphql:"comments(first: 0)"`
-						} `graphql:"... on PullRequestReview"`
-					}
-					PageInfo models.PageInfo
-				} `graphql:"reviews(first: 100, after: $reviewCursor)"`
+				Reviews    reviewConnection `graphql:"reviews(first: 100, after: $reviewCursor)"`
 			} `graphql:"... on PullRequest"`
 		}
 		PageInfo models.PageInfo
 	} `graphql:"search(query: $query, type: ISSUE, first: 100, after: $prCursor)"`
+}
+
+type reviewConnection struct {
+	Nodes []struct {
+		Review struct {
+			CreatedAt githubv4.DateTime
+			UpdatedAt githubv4.DateTime
+			URL       string
+			Author    Author
+			State     githubv4.PullRequestReviewState
+			Comments  struct {
+				TotalCount int64
+			} `graphql:"comments(first: 0)"`
+		} `graphql:"... on PullRequestReview"`
+	}
+	PageInfo models.PageInfo
+}
+
+// queryPullRequestReviewsPage reads further reviews of a single pull request.
+type queryPullRequestReviewsPage struct {
+	Node struct {
+		PullRequest struct {
+			Reviews reviewConnection `graphql:"reviews(first: 100, after: $reviewCursor)"`
+		} `graphql:"... on PullRequest"`
+	} `graphql:"node(id: $id)"`
 }
 
 type Author struct {
@@ -201,14 +213,14 @@ func GetAllPullRequestReviews(ctx context.Context, client models.Client, opts mo
 				}
 
 				if !pr.Reviews.PageInfo.HasNextPage {
-					variables["reviewCursor"] = (*githubv4.String)(nil)
 					break
 				}
 
-				variables["reviewCursor"] = pr.Reviews.PageInfo.EndCursor
-				if err := client.Query(ctx, q, variables); err != nil {
+				var next queryPullRequestReviewsPage
+				if err := client.Query(ctx, &next, map[string]any{"id": pr.ID, "reviewCursor": pr.Reviews.PageInfo.EndCursor}); err != nil {
 					return nil, errors.WithStack(err)
 				}
+				pr.Reviews = next.Node.PullRequest.Reviews
 			}
 		}
 
